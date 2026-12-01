@@ -1,0 +1,19 @@
+SET FOREIGN_KEY_CHECKS = 0;
+
+ALTER TABLE User MODIFY userId INT NOT NULL AUTO_INCREMENT;
+ALTER TABLE Question MODIFY questionId INT NOT NULL AUTO_INCREMENT;
+ALTER TABLE Quiz MODIFY quizId INT NOT NULL AUTO_INCREMENT;
+ALTER TABLE QuizAttempt MODIFY attemptId INT NOT NULL AUTO_INCREMENT;
+
+SET FOREIGN_KEY_CHECKS = 1;
+
+ALTER TABLE QuizAttempt ADD COLUMN score INT NOT NULL DEFAULT 0;
+ALTER TABLE QuizAttempt ADD COLUMN totalQuestions INT NOT NULL DEFAULT 0;
+
+ALTER TABLE Quiz ADD CONSTRAINT chk_quiz_era_order CHECK (eraStartYear <= eraEndYear);
+ALTER TABLE Quiz ADD CONSTRAINT chk_quiz_era_start CHECK (eraStartYear >= 1950);
+ALTER TABLE Quiz ADD CONSTRAINT chk_quiz_type CHECK (quizType IN ('SYSTEM', 'CUSTOM', 'DAILY'));
+ALTER TABLE Quiz ADD CONSTRAINT chk_quiz_visibility CHECK (visibility IN ('PUBLIC', 'PRIVATE'));
+ALTER TABLE Question ADD CONSTRAINT chk_question_difficulty CHECK (difficulty IN ('EASY', 'MEDIUM', 'HARD'));
+ALTER TABLE AttemptAnswer ADD CONSTRAINT chk_answer_time CHECK (timeTakenMs >= 0);
+ALTER TABLE RaceResult ADD CONSTRAINT chk_raceresult_points CHECK (points >= 0);

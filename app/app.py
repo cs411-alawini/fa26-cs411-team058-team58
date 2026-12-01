@@ -111,12 +111,11 @@ def create_quiz():
     conn = get_db()
     try:
         cur = conn.cursor()
-        cur.execute("SELECT COALESCE(MAX(quizId), 0) + 1 AS nextId FROM Quiz FOR UPDATE")
-        new_id = cur.fetchone()["nextId"]
-        cur.execute("INSERT INTO Quiz (quizId, ownerId, title, description, quizType, visibility, category, eraStartYear, eraEndYear) "
-                    "VALUES (%s, NULL, %s, %s, 'CUSTOM', 'PUBLIC', %s, %s, %s)",
-                    (new_id, title, data.get("description") or None, data.get("category") or None,
+        cur.execute("INSERT INTO Quiz (ownerId, title, description, quizType, visibility, category, eraStartYear, eraEndYear) "
+                    "VALUES (NULL, %s, %s, 'CUSTOM', 'PUBLIC', %s, %s, %s)",
+                    (title, data.get("description") or None, data.get("category") or None,
                      year_or_none(data.get("eraStartYear")), year_or_none(data.get("eraEndYear"))))
+        new_id = cur.lastrowid
         conn.commit()
     except Exception as e:
         conn.rollback()
