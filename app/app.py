@@ -313,9 +313,8 @@ def wrong_answers(cur, kind, answer, start, end):
         FROM RaceResult rr
         JOIN Race r ON r.raceId = rr.raceId
         JOIN Driver d ON d.driverId = rr.driverId
-        WHERE r.year BETWEEN %s AND %s AND CONCAT(d.forename, ' ', d.surname) != %s
+        WHERE r.year BETWEEN %s AND %s AND rr.points > 0 AND CONCAT(d.forename, ' ', d.surname) != %s
         GROUP BY d.driverId, d.forename, d.surname
-        HAVING COUNT(*) >= 5
         ORDER BY RAND()
         LIMIT 3
         """
@@ -325,9 +324,8 @@ def wrong_answers(cur, kind, answer, start, end):
         FROM RaceResult rr
         JOIN Race r ON r.raceId = rr.raceId
         JOIN Constructor c ON c.constructorId = rr.constructorId
-        WHERE r.year BETWEEN %s AND %s AND c.name != %s
+        WHERE r.year BETWEEN %s AND %s AND rr.points > 0 AND c.name != %s
         GROUP BY c.constructorId, c.name
-        HAVING COUNT(*) >= 5
         ORDER BY RAND()
         LIMIT 3
         """
