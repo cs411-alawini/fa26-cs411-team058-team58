@@ -6,3 +6,5 @@ __pycache__/
 CLAUDE.md
 .claude/
 sql/backup_before_4.2.sql
+dev_up.sh
+dev_down.sh
