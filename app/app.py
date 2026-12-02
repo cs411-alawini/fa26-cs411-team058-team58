@@ -462,9 +462,9 @@ def fill_quiz(cur, quiz_id, start, end, num_questions, difficulty):
         pool = ["circuit_king", "pole_no_win", "most_podiums", "constructor_champion", "driver_champion"]
 
     if len(pool) * 2 < num_questions:
-        cap = 4
+        base_cap = 4
     else:
-        cap = 2
+        base_cap = 2
 
     type_counts = {}
     for type_name in pool:
@@ -474,31 +474,33 @@ def fill_quiz(cur, quiz_id, start, end, num_questions, difficulty):
     letters = []
     used_keys = []
     count = 0
-    tries = 0
-    while count < num_questions and tries < 100:
-        tries += 1
-        open_types = []
-        for type_name in pool:
-            if type_counts[type_name] < cap:
-                open_types.append(type_name)
-        if len(open_types) == 0:
-            break
+    for extra in [0, 1]:
+        cap = base_cap + extra
+        tries = 0
+        while count < num_questions and tries < 100:
+            tries += 1
+            open_types = []
+            for type_name in pool:
+                if type_counts[type_name] < cap:
+                    open_types.append(type_name)
+            if len(open_types) == 0:
+                break
 
-        type_name = random.choice(open_types)
-        if difficulty == "MIXED":
-            level = random.choice(["EASY", "MEDIUM", "HARD"])
-        else:
-            level = difficulty
+            type_name = random.choice(open_types)
+            if difficulty == "MIXED":
+                level = random.choice(["EASY", "MEDIUM", "HARD"])
+            else:
+                level = difficulty
 
-        q = make_question(cur, type_name, start, end)
-        if q is None:
-            continue
-        if q["key"] in used_keys:
-            continue
-        used_keys.append(q["key"])
-        if save_question(cur, quiz_id, count + 1, q, level, start, end, targets, letters):
-            count += 1
-            type_counts[type_name] += 1
+            q = make_question(cur, type_name, start, end)
+            if q is None:
+                continue
+            if q["key"] in used_keys:
+                continue
+            used_keys.append(q["key"])
+            if save_question(cur, quiz_id, count + 1, q, level, start, end, targets, letters):
+                count += 1
+                type_counts[type_name] += 1
     return count
 
 
