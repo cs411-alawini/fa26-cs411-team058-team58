@@ -3,6 +3,7 @@ import random
 import pymysql
 from flask import Flask, jsonify, request, send_from_directory
 from dotenv import load_dotenv
+from werkzeug.security import generate_password_hash, check_password_hash
 
 load_dotenv()
 app = Flask(__name__, static_folder="static")
@@ -501,6 +502,164 @@ def answer_question(attempt_id):
         conn.close()
 
     return jsonify({"correct": selected == correct_label, "correctLabel": correct_label})
+
+
+@app.route("/api/signup", methods=["POST"])
+def signup():
+    data = request.get_json(force=True)
+    username = (data.get("username") or "").strip()
+    email = (data.get("email") or "").strip()
+    password = data.get("password") or ""
+    if username == "" or email == "" or password == "":
+        return jsonify({"error": "username, email and password are required"}), 400
+
+    hashed = generate_password_hash(password)
+    conn = get_db()
+    try:
+        cur = conn.cursor()
+        cur.execute("INSERT INTO User (username, email, passwordHash) VALUES (%s, %s, %s)",
+                    (username, email, hashed))
+        user_id = cur.lastrowid
+        conn.commit()
+    except pymysql.err.IntegrityError as e:
+        conn.rollback()
+        if "User.email" in e.args[1]:
+            return jsonify({"error": "Email is already taken"}), 400
+        return jsonify({"error": "Username is already taken"}), 400
+    finally:
+        conn.close()
+
+    return jsonify({"userId": user_id, "username": username}), 201
+
+
+@app.route("/api/login", methods=["POST"])
+def login():
+    data = request.get_json(force=True)
+    username = (data.get("username") or "").strip()
+    password = data.get("password") or ""
+    if username == "" or password == "":
+        return jsonify({"error": "username and password are required"}), 400
+
+    users = run_query("SELECT userId, username, passwordHash FROM User WHERE username = %s", (username,))
+    if len(users) == 0:
+        return jsonify({"error": "Wrong username or password"}), 401
+    if not check_password_hash(users[0]["passwordHash"], password):
+        return jsonify({"error": "Wrong username or password"}), 401
+    return jsonify({"userId": users[0]["userId"], "username": users[0]["username"]})
+
+
+@app.route("/api/attempts/<int:attempt_id>/finish", methods=["POST"])
+def finish_attempt(attempt_id):
+    conn = get_db()
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT completedAt FROM QuizAttempt WHERE attemptId = %s", (attempt_id,))
+        attempt = cur.fetchone()
+        if attempt is None:
+            return jsonify({"error": "Attempt not found"}), 404
+        if attempt["completedAt"] is not None:
+            return jsonify({"error": "This attempt is already finished"}), 400
+
+        cur.callproc("FinishAttempt", [attempt_id])
+        row = cur.fetchone()
+        conn.commit()
+    except Exception as e:
+        conn.rollback()
+        return jsonify({"error": "Could not finish attempt: " + str(e)}), 500
+    finally:
+        conn.close()
+
+    return jsonify({"score": row["score"],
+                    "totalQuestions": row["totalQuestions"],
+                    "percent": row["percent"],
+                    "rank": row["userRank"],
+                    "badge": row["badge"],
+                    "weakestCategory": row["weakestCategory"],
+                    "avgTimeSec": float(row["avgTimeSec"])})
+
+
+@app.route("/api/leaderboard")
+def leaderboard():
+    sql = """
+    SELECT u.username, COUNT(*) AS quizzesTaken, SUM(qa.score) AS totalScore,
+           ROUND(AVG(qa.score * 100 / NULLIF(qa.totalQuestions, 0))) AS avgPercent
+    FROM QuizAttempt qa
+    JOIN User u ON u.userId = qa.userId
+    WHERE qa.completedAt IS NOT NULL
+    GROUP BY u.userId, u.username
+    ORDER BY totalScore DESC, avgPercent DESC
+    LIMIT 20
+    """
+    rows = run_query(sql)
+    place = 1
+    for r in rows:
+        r["rank"] = place
+        r["totalScore"] = int(r["totalScore"])
+        if r["avgPercent"] is not None:
+            r["avgPercent"] = int(r["avgPercent"])
+        place = place + 1
+    return jsonify(rows)
+
+
+@app.route("/api/search")
+def search():
+    q = request.args.get("q", "").strip()
+    kind = request.args.get("type", "all")
+    if q == "":
+        return jsonify({"error": "q is required"}), 400
+    if kind not in ("all", "quiz", "question", "driver", "team"):
+        return jsonify({"error": "type must be all, quiz, question, driver or team"}), 400
+
+    like = "%" + q + "%"
+    result = {"quizzes": [], "questions": [], "drivers": [], "teams": []}
+
+    if kind == "all" or kind == "quiz":
+        sql = """
+        SELECT qz.quizId, qz.title, qz.description, qz.category, COUNT(qq.questionId) AS questionCount
+        FROM Quiz qz
+        LEFT JOIN QuizQuestion qq ON qq.quizId = qz.quizId
+        WHERE qz.title LIKE %s OR qz.description LIKE %s OR qz.category LIKE %s
+        GROUP BY qz.quizId, qz.title, qz.description, qz.category
+        ORDER BY qz.title
+        LIMIT 10
+        """
+        result["quizzes"] = run_query(sql, (like, like, like))
+
+    if kind == "all" or kind == "question":
+        sql = """
+        SELECT questionId, text, category, difficulty
+        FROM Question
+        WHERE text LIKE %s OR category LIKE %s
+        ORDER BY questionId
+        LIMIT 10
+        """
+        result["questions"] = run_query(sql, (like, like))
+
+    if kind == "all" or kind == "driver":
+        sql = """
+        SELECT d.driverId, d.forename, d.surname, d.code, d.nationality, COUNT(rr.raceId) AS wins
+        FROM Driver d
+        LEFT JOIN RaceResult rr ON rr.driverId = d.driverId AND rr.finishPosition = 1
+        WHERE d.forename LIKE %s OR d.surname LIKE %s OR d.code LIKE %s OR d.nationality LIKE %s
+        GROUP BY d.driverId, d.forename, d.surname, d.code, d.nationality
+        ORDER BY wins DESC, d.surname
+        LIMIT 10
+        """
+        result["drivers"] = run_query(sql, (like, like, like, like))
+
+    if kind == "all" or kind == "team":
+        sql = """
+        SELECT c.constructorId, c.name, c.nationality, COUNT(rr.raceId) AS wins
+        FROM Constructor c
+        LEFT JOIN RaceResult rr ON rr.constructorId = c.constructorId AND rr.finishPosition = 1
+        WHERE c.name LIKE %s OR c.nationality LIKE %s
+        GROUP BY c.constructorId, c.name, c.nationality
+        ORDER BY wins DESC, c.name
+        LIMIT 10
+        """
+        result["teams"] = run_query(sql, (like, like))
+
+    return jsonify(result)
 
 
 if __name__ == "__main__":
