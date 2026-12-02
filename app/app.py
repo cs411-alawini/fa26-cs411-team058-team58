@@ -343,34 +343,34 @@ def make_question(cur, type_name, start, end):
         return driver_champion_question(cur, start, end)
 
 
-def random_scorers(cur, kind, answer, start, end):
-    if kind == "driver":
-        sql = """
-        SELECT CONCAT(d.forename, ' ', d.surname) AS name
-        FROM RaceResult rr
-        JOIN Race r ON r.raceId = rr.raceId
-        JOIN Driver d ON d.driverId = rr.driverId
-        WHERE r.year BETWEEN %s AND %s AND rr.points > 0 AND CONCAT(d.forename, ' ', d.surname) != %s
-        GROUP BY d.driverId, d.forename, d.surname
-        ORDER BY RAND()
-        LIMIT 10
-        """
-    else:
-        sql = """
-        SELECT c.name AS name
-        FROM RaceResult rr
-        JOIN Race r ON r.raceId = rr.raceId
-        JOIN Constructor c ON c.constructorId = rr.constructorId
-        WHERE r.year BETWEEN %s AND %s AND rr.points > 0 AND c.name != %s
-        GROUP BY c.constructorId, c.name
-        ORDER BY RAND()
-        LIMIT 10
-        """
-    cur.execute(sql, (start, end, answer))
-    return get_names(cur.fetchall())
+def random_scorers(cur, kind, start, end, scorer_cache):
+    if kind not in scorer_cache:
+        if kind == "driver":
+            sql = """
+            SELECT CONCAT(d.forename, ' ', d.surname) AS name
+            FROM RaceResult rr
+            JOIN Race r ON r.raceId = rr.raceId
+            JOIN Driver d ON d.driverId = rr.driverId
+            WHERE r.year BETWEEN %s AND %s AND rr.points > 0
+            GROUP BY d.driverId, d.forename, d.surname
+            """
+        else:
+            sql = """
+            SELECT c.name AS name
+            FROM RaceResult rr
+            JOIN Race r ON r.raceId = rr.raceId
+            JOIN Constructor c ON c.constructorId = rr.constructorId
+            WHERE r.year BETWEEN %s AND %s AND rr.points > 0
+            GROUP BY c.constructorId, c.name
+            """
+        cur.execute(sql, (start, end))
+        scorer_cache[kind] = get_names(cur.fetchall())
+    names = list(scorer_cache[kind])
+    random.shuffle(names)
+    return names
 
 
-def choose_wrong(cur, q, level, start, end):
+def choose_wrong(cur, q, level, start, end, scorer_cache):
     if level == "MEDIUM":
         close_count = 2
     elif level == "HARD":
@@ -384,7 +384,7 @@ def choose_wrong(cur, q, level, start, end):
             wrong.append(name)
 
     if len(wrong) < 3:
-        for name in random_scorers(cur, q["kind"], q["answer"], start, end):
+        for name in random_scorers(cur, q["kind"], start, end, scorer_cache):
             if len(wrong) < 3 and name != q["answer"] and name not in wrong:
                 wrong.append(name)
     return wrong
@@ -410,7 +410,7 @@ def pick_letter(targets, letters):
     return targets.pop(0)
 
 
-def save_question(cur, quiz_id, position, q, level, start, end, targets, letters):
+def save_question(cur, quiz_id, position, q, level, start, end, targets, letters, scorer_cache):
     key = q["key"] + ":" + level
     cur.execute("SELECT questionId FROM Question WHERE sourceKey = %s", (key,))
     existing = cur.fetchone()
@@ -425,7 +425,7 @@ def save_question(cur, quiz_id, position, q, level, start, end, targets, letters
         letters.append(stored)
         return True
 
-    wrong = choose_wrong(cur, q, level, start, end)
+    wrong = choose_wrong(cur, q, level, start, end, scorer_cache)
     if len(wrong) < 3:
         return False
 
@@ -438,6 +438,7 @@ def save_question(cur, quiz_id, position, q, level, start, end, targets, letters
                 (q["text"], q["category"], level, key))
     question_id = cur.lastrowid
 
+    option_rows = []
     wrong_index = 0
     for label in ["A", "B", "C", "D"]:
         if label == correct_letter:
@@ -447,8 +448,9 @@ def save_question(cur, quiz_id, position, q, level, start, end, targets, letters
             option_text = wrong[wrong_index]
             wrong_index += 1
             is_correct = False
-        cur.execute("INSERT INTO AnswerOption (questionId, label, text, isCorrect) VALUES (%s, %s, %s, %s)",
-                    (question_id, label, option_text, is_correct))
+        option_rows.append((question_id, label, option_text, is_correct))
+    cur.executemany("INSERT INTO AnswerOption (questionId, label, text, isCorrect) VALUES (%s, %s, %s, %s)",
+                    option_rows)
 
     cur.execute("INSERT INTO QuizQuestion (quizId, questionId, position) VALUES (%s, %s, %s)",
                 (quiz_id, question_id, position))
@@ -467,8 +469,11 @@ def fill_quiz(cur, quiz_id, start, end, num_questions, difficulty):
         base_cap = 2
 
     type_counts = {}
+    fails = {}
     for type_name in pool:
         type_counts[type_name] = 0
+        fails[type_name] = 0
+    scorer_cache = {}
 
     targets = make_target_letters(num_questions)
     letters = []
@@ -477,11 +482,13 @@ def fill_quiz(cur, quiz_id, start, end, num_questions, difficulty):
     for extra in [0, 1]:
         cap = base_cap + extra
         tries = 0
+        for type_name in pool:
+            fails[type_name] = 0
         while count < num_questions and tries < 100:
             tries += 1
             open_types = []
             for type_name in pool:
-                if type_counts[type_name] < cap:
+                if type_counts[type_name] < cap and fails[type_name] < 5:
                     open_types.append(type_name)
             if len(open_types) == 0:
                 break
@@ -494,13 +501,19 @@ def fill_quiz(cur, quiz_id, start, end, num_questions, difficulty):
 
             q = make_question(cur, type_name, start, end)
             if q is None:
+                fails[type_name] += 1
                 continue
             if q["key"] in used_keys:
                 continue
             used_keys.append(q["key"])
-            if save_question(cur, quiz_id, count + 1, q, level, start, end, targets, letters):
+            if save_question(cur, quiz_id, count + 1, q, level, start, end, targets, letters, scorer_cache):
                 count += 1
                 type_counts[type_name] += 1
+                fails[type_name] = 0
+                if type_name == "most_podiums":
+                    type_counts[type_name] = 100
+            else:
+                fails[type_name] += 1
     return count
 
 
