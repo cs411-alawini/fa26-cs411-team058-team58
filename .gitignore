@@ -8,3 +8,8 @@ CLAUDE.md
 sql/backup_before_4.2.sql
 dev_up.sh
 dev_down.sh
+*.md
+!Readme.md
+!TeamInfo.md
+!doc/Readme.md
+*.sh
