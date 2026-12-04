@@ -1,418 +1,2069 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
 <title>Lights Out Trivia</title>
-<link href="https://fonts.googleapis.com/css2?family=Titillium+Web:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Titillium+Web:ital,wght@0,400;0,600;0,700;0,900;1,700;1,900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
+* {
+    box-sizing: border-box;
+}
+html { scroll-behavior: smooth; }
 body {
     margin: 0;
     font-family: 'Titillium Web', Arial, sans-serif;
-    background-color: #15151e;
-    color: #f1f1f1;
+    color: #f4f4f6;
+    background-color: #0d0d12;
+    background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, .014) 0 2px, transparent 2px 6px), repeating-linear-gradient(-45deg, rgba(255, 255, 255, .014) 0 2px, transparent 2px 6px);
+}
+a { color: #ff5a52; transition: color .15s; }
+a:hover { color: #ff8a84; }
+.mono { font-family: 'JetBrains Mono', Menlo, monospace; }
+.wrap {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 0 32px;
+}
+.muted { color: #a3a3b5; }
+.small { font-size: 13px; }
+.strong { font-weight: 600; }
+.kerb {
+    height: 6px;
+    background: repeating-linear-gradient(90deg, #e10600 0 28px, #f4f4f6 28px 56px);
 }
 
-.topbar {
-    background-color: #e10600;
-    padding: 20px 40px;
-    border-bottom: 4px solid #fff;
+.top {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: rgba(13, 13, 18, .92);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid #20202b;
 }
-.topbar h1 {
-    margin: 0;
-    font-size: 32px;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-}
-.topbar p {
-  margin: 4px 0 0 0;
-  font-size: 15px;
-}
-#status {
-    font-size: 13px;
-    margin-top: 8px;
-    color: #ffd7d5;
-}
-
-.container {
-    width: 1000px;
-    max-width: 95%;
-    margin: 30px auto;
-}
-
-.stats {
+.top .wrap {
     display: flex;
-    gap: 15px;
-    margin-bottom: 30px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
 }
-.stat-box {
-    flex: 1;
-    background: #1f1f2b;
-    border-left: 4px solid #e10600;
-    padding: 12px 16px;
+.logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 0;
+    color: #f4f4f6;
+    text-decoration: none;
 }
-.stat-box .number {
-  font-size: 28px;
-  font-weight: 700;
-}
-.stat-box .label {
-    font-size: 13px;
-    color: #9a9aa8;
+.logo:hover { color: #fff; }
+.logo-text {
+    font: italic 700 21px/1 'Titillium Web', sans-serif;
+    letter-spacing: .04em;
     text-transform: uppercase;
 }
-
-.section {
-    background: #1f1f2b;
-    padding: 20px 25px;
-    margin-bottom: 25px;
-    border-radius: 6px;
+.logo-text span { color: #ff5a52; }
+.nav {
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    flex-wrap: wrap;
 }
-.section h2 {
-    margin-top: 0;
-    margin-bottom: 5px;
-    font-size: 22px;
-    text-transform: uppercase;
+.navlink {
+    position: relative;
+    padding: 22px 2px 19px;
+    color: #c9c9d6;
+    font-weight: 600;
+    font-size: 15px;
+    text-decoration: none;
 }
-.section .desc {
-    color: #9a9aa8;
-    margin-top: 0;
+.navlink::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background: #e10600;
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform .3s cubic-bezier(.2, .7, .2, 1);
+}
+.navlink:hover { color: #fff; }
+.navlink:hover::after { transform: scaleX(.4); }
+.navlink.active { color: #fff; }
+.navlink.active::after { transform: scaleX(1); }
+.user {
+    display: none;
+    align-items: center;
+    gap: 12px;
+}
+.user.show {
+    display: flex;
+    animation: fade .4s ease both;
+}
+.uname {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+    font-size: 15px;
+}
+.avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: #e10600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
     font-size: 14px;
 }
 
-input {
-    padding: 9px;
-    font-family: inherit;
-    font-size: 15px;
-    background: #2b2b3a;
-    border: 1px solid #3c3c4e;
-    color: white;
-    border-radius: 4px;
+.lights {
+    display: inline-flex;
+    gap: 4px;
+    padding: 6px 7px;
+    background: #050507;
+    border: 1px solid #26262f;
+    border-radius: 5px;
 }
-input:focus {
+.lt {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #3a1010;
+}
+.l1 { animation: l1 4.5s infinite; }
+.l2 { animation: l2 4.5s infinite; }
+.l3 { animation: l3 4.5s infinite; }
+.l4 { animation: l4 4.5s infinite; }
+.l5 { animation: l5 4.5s infinite; }
+@keyframes l1 { 0%, 10% { background: #3a1010; box-shadow: none; } 10.1%, 72% { background: #ff2a1f; box-shadow: 0 0 8px rgba(255, 42, 31, .9); } 72.1%, 100% { background: #3a1010; box-shadow: none; } }
+@keyframes l2 { 0%, 20% { background: #3a1010; box-shadow: none; } 20.1%, 72% { background: #ff2a1f; box-shadow: 0 0 8px rgba(255, 42, 31, .9); } 72.1%, 100% { background: #3a1010; box-shadow: none; } }
+@keyframes l3 { 0%, 30% { background: #3a1010; box-shadow: none; } 30.1%, 72% { background: #ff2a1f; box-shadow: 0 0 8px rgba(255, 42, 31, .9); } 72.1%, 100% { background: #3a1010; box-shadow: none; } }
+@keyframes l4 { 0%, 40% { background: #3a1010; box-shadow: none; } 40.1%, 72% { background: #ff2a1f; box-shadow: 0 0 8px rgba(255, 42, 31, .9); } 72.1%, 100% { background: #3a1010; box-shadow: none; } }
+@keyframes l5 { 0%, 50% { background: #3a1010; box-shadow: none; } 50.1%, 72% { background: #ff2a1f; box-shadow: 0 0 8px rgba(255, 42, 31, .9); } 72.1%, 100% { background: #3a1010; box-shadow: none; } }
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 46px;
+    padding: 0 22px;
+    border-radius: 4px;
+    border: 0;
+    background: #e10600;
+    color: #fff;
+    font: 700 15px/1 'Titillium Web', sans-serif;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background .18s, transform .18s, box-shadow .18s, border-color .18s;
+}
+.btn:hover {
+    background: #ff1a12;
+    color: #fff;
+    transform: translateY(-1px);
+    box-shadow: 0 10px 20px -10px rgba(225, 6, 0, .8);
+}
+.btn:active {
+    transform: translateY(0) scale(.97);
+    box-shadow: none;
+}
+.btn:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+.btn svg { transition: transform .2s; }
+.btn:hover svg { transform: translateX(3px); }
+.btn-ghost {
+    background: transparent;
+    border: 1px solid #3a3a4a;
+    color: #f4f4f6;
+}
+.btn-ghost:hover {
+    background: #1e1e29;
+    border-color: #5a5a6e;
+    box-shadow: none;
+}
+.btn-dark {
+    background: #262633;
+    color: #f4f4f6;
+}
+.btn-dark:hover {
+    background: #333344;
+    box-shadow: none;
+}
+.btn-sm {
+    min-height: 36px;
+    padding: 0 14px;
+    font-size: 13px;
+}
+.btn[disabled] {
+    cursor: default;
+    transform: none;
+    box-shadow: none;
+}
+.btn.busy { animation: busy 1.4s ease-in-out infinite; }
+@keyframes busy { 50% { filter: brightness(1.18); } }
+.spin {
+    width: 16px;
+    height: 16px;
+    flex: none;
+    border-radius: 50%;
+    border: 2.5px solid rgba(255, 255, 255, .3);
+    border-top-color: #fff;
+    animation: spin .7s linear infinite;
+}
+.btn-sm .spin {
+    width: 13px;
+    height: 13px;
+    border-width: 2px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.label {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: #a3a3b5;
+}
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.input {
+    width: 100%;
+    height: 46px;
+    padding: 0 14px;
+    border-radius: 4px;
+    border: 1px solid #2f2f3e;
+    background: #101017;
+    color: #f4f4f6;
+    font: 400 16px 'Titillium Web', sans-serif;
+    transition: border-color .2s, box-shadow .2s, background .2s;
+}
+.input:hover { border-color: #3d3d50; }
+.input:focus {
     outline: none;
     border-color: #e10600;
+    box-shadow: 0 0 0 3px rgba(225, 6, 0, .25);
+    background: #12121a;
 }
-
-button {
-    padding: 9px 18px;
-    font-family: inherit;
+.input::placeholder { color: #7d7d90; }
+.input.mono { font-family: 'JetBrains Mono', Menlo, monospace; }
+.input-sm {
+    height: 38px;
     font-size: 15px;
-    font-weight: 600;
-    background-color: #e10600;
-    color: white;
-    border: none;
-    border-radius: 4px;
+}
+select.input {
+    appearance: none;
+    padding-right: 36px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23a3a3b5' stroke-width='2'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
     cursor: pointer;
 }
-button:hover {
-    background-color: #ff1e15;
+.card {
+    background: #16161e;
+    border: 1px solid #262633;
+    border-radius: 8px;
 }
-.btn-grey {
-    background-color: #44445a;
-}
-.btn-grey:hover { background-color: #55556e; }
-.btn-small {
-    padding: 5px 12px;
-    font-size: 14px;
-}
-
-.form-row {
-    display: flex;
-    gap: 10px;
-    margin-bottom: 10px;
-}
-.form-row input { flex: 1; }
-
-table {
-    width: 100%;
-    border-collapse: collapse;
-    margin-top: 15px;
-}
-th {
-    text-align: left;
-    color: #9a9aa8;
-    font-size: 13px;
+.eyebrow {
+    font: 700 12px/1 'Titillium Web', sans-serif;
+    letter-spacing: .22em;
     text-transform: uppercase;
-    padding: 8px;
-    border-bottom: 2px solid #3c3c4e;
+    color: #ff5a52;
 }
-td {
-    padding: 9px 8px;
-    border-bottom: 1px solid #2e2e3e;
+.h2 {
+    margin: 0;
+    font: 900 30px/1.05 'Titillium Web', sans-serif;
+    text-transform: uppercase;
 }
-tr:hover td { background: #262634; }
-.right { text-align: right; }
-
-.msg {
-    color: #9a9aa8;
-    margin-top: 12px;
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 24px;
+    padding: 0 10px;
+    border-radius: 999px;
+    font: 700 11px/1 'Titillium Web', sans-serif;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    background: #22222e;
+    color: #d6d6e2;
 }
-.error { color: #ff6b6b; }
-
+.notice {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border-radius: 6px;
+    background: rgba(255, 59, 48, .1);
+    border: 1px solid rgba(255, 90, 82, .45);
+    color: #ffd9d6;
+    font-size: 15px;
+}
+.notice svg { flex: none; }
 #notice {
     position: fixed;
-    bottom: 20px;
-    right: 20px;
-    background: #2b2b3a;
-    border-left: 4px solid #2ecc71;
-    padding: 10px 18px;
-    display: none;
+    right: 24px;
+    bottom: 24px;
+    z-index: 80;
+    max-width: 420px;
+    padding: 14px 18px;
+    border-radius: 6px;
+    background: #1b1b25;
+    border: 1px solid #2f2f3e;
+    border-left: 4px solid #2fd16a;
+    box-shadow: 0 20px 40px -20px rgba(0, 0, 0, .9);
+    font-size: 15px;
+    opacity: 0;
+    transform: translateY(16px);
+    pointer-events: none;
+    transition: opacity .25s, transform .35s cubic-bezier(.2, .7, .2, 1);
+}
+#notice.show {
+    opacity: 1;
+    transform: none;
+}
+#notice.error { border-left-color: #ff5a52; }
+.loading {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 22px 4px;
+    color: #a3a3b5;
+    font-size: 15px;
+}
+.ld {
+    display: inline-flex;
+    gap: 5px;
+    padding: 7px 8px;
+    background: #050507;
+    border: 1px solid #26262f;
+    border-radius: 5px;
+}
+.ld span {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #3a1010;
+    animation: ld 1.1s infinite;
+}
+.ld span:nth-child(2) { animation-delay: .1s; }
+.ld span:nth-child(3) { animation-delay: .2s; }
+.ld span:nth-child(4) { animation-delay: .3s; }
+.ld span:nth-child(5) { animation-delay: .4s; }
+@keyframes ld { 0%, 100% { background: #3a1010; box-shadow: none; } 25%, 55% { background: #ff2a1f; box-shadow: 0 0 8px rgba(255, 42, 31, .9); } }
+
+.t {
+    width: 100%;
+    border-collapse: collapse;
+}
+.t th {
+    text-align: left;
+    font: 700 11px 'Titillium Web', sans-serif;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: #a3a3b5;
+    padding: 10px 14px;
+    border-bottom: 1px solid #2a2a37;
+}
+.t td {
+    padding: 13px 14px;
+    border-bottom: 1px solid #20202b;
+    font-size: 15px;
+    vertical-align: middle;
+    transition: background .2s;
+}
+.t tr:last-child td { border-bottom: 0; }
+.t tbody tr { animation: rowin .45s cubic-bezier(.2, .7, .2, 1) backwards; }
+.t.still tbody tr { animation: none; }
+.t tr:hover td { background: #1b1b25; }
+.t .r { text-align: right; }
+@keyframes rowin { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+tr.fresh td { animation: flash 2.2s ease; }
+@keyframes flash { 0%, 35% { background: rgba(225, 6, 0, .18); } 100% { background: transparent; } }
+tr.leaving { animation: rowout .32s ease forwards; }
+@keyframes rowout { to { opacity: 0; transform: translateX(24px); } }
+.scroll { overflow-x: auto; }
+
+.hero { padding: 72px 0 56px; }
+.hero .wrap {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(480px, 100%), 1fr));
+    gap: 56px;
+    align-items: center;
+}
+.hero-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+.hero h1 {
+    margin: 0;
+    font: 900 64px/.98 'Titillium Web', sans-serif;
+    text-transform: uppercase;
+    letter-spacing: -.005em;
+}
+.hero h1 em { color: #ff5a52; }
+.lead {
+    margin: 0;
+    font-size: 19px;
+    line-height: 1.55;
+    color: #c3c3d1;
+    max-width: 520px;
+}
+.actions {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.gen {
+    padding: 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    box-shadow: 0 30px 60px -30px rgba(225, 6, 0, .35);
+}
+.gen-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.gen-head h2 {
+    margin: 0 0 4px 0;
+    font: 900 22px/1 'Titillium Web', sans-serif;
+    text-transform: uppercase;
+}
+.two {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+.segs {
+    position: relative;
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    background: #101017;
+    border: 1px solid #2f2f3e;
+    border-radius: 6px;
+}
+.thumb {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 0;
+    width: 0;
+    border-radius: 4px;
+    background: #f4f4f6;
+    transition: transform .35s cubic-bezier(.2, .7, .2, 1), width .35s cubic-bezier(.2, .7, .2, 1);
+}
+.seg {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    min-height: 42px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: #c9c9d6;
+    font: 600 15px 'Titillium Web', sans-serif;
+    cursor: pointer;
+    transition: color .25s, transform .15s;
+}
+.seg:hover { color: #fff; }
+.seg:active { transform: scale(.96); }
+.seg.on { color: #0d0d12; }
+.tyre {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 3px solid #f4f4f6;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(0, 0, 0, .6);
+    flex: none;
+}
+.tyre-MEDIUM { border-color: #ffd23f; }
+.tyre-HARD { border-color: #ff3b30; }
+.tyre-MIXED {
+    border: 0;
+    background: radial-gradient(circle, #101017 0 3.5px, transparent 4px), conic-gradient(#f4f4f6 0 33%, #ffd23f 0 66%, #ff3b30 0);
+}
+.seg:hover .tyre { animation: roll .6s ease; }
+@keyframes roll { to { transform: rotate(360deg); } }
+.hint {
+    font-size: 13px;
+    padding-top: 2px;
+}
+.gen-btn {
+    width: 100%;
+    min-height: 52px;
+    font-size: 16px;
 }
 
-footer {
-    text-align: center;
-    color: #6c6c7a;
+.track {
+    position: relative;
+    height: 150px;
+    overflow: hidden;
+    background: #111117;
+    background-image: radial-gradient(rgba(255, 255, 255, .035) 1px, transparent 1px);
+    background-size: 5px 5px;
+}
+.track .edge {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 10px;
+    background: repeating-linear-gradient(90deg, #e10600 0 40px, #f4f4f6 40px 80px);
+}
+.lane {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 2px;
+    margin-top: -1px;
+    background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .28) 0 44px, transparent 44px 96px);
+}
+.finish {
+    position: absolute;
+    top: 10px;
+    bottom: 10px;
+    right: 14%;
+    width: 28px;
+    background-image: conic-gradient(#f4f4f6 25%, #111117 0 50%, #f4f4f6 0 75%, #111117 0);
+    background-size: 14px 14px;
+    opacity: .9;
+}
+.car {
+    position: absolute;
+    top: 50%;
+    left: -300px;
+    margin-top: -42px;
+    width: 224px;
+    animation: drive 5.2s cubic-bezier(.45, 0, .55, 1) infinite;
+}
+.car svg {
+    display: block;
+    filter: drop-shadow(0 10px 8px rgba(0, 0, 0, .6));
+}
+.streak {
+    position: absolute;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .55));
+    border-radius: 2px;
+}
+@keyframes drive { 0% { left: -300px; } 68% { left: calc(100% + 60px); } 100% { left: calc(100% + 60px); } }
+.rain { animation: blink .45s steps(1) infinite; }
+@keyframes blink { 50% { opacity: .15; } }
+
+.stats {
+    border-bottom: 1px solid #20202b;
+    background: #101016;
+}
+.stats .wrap {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+}
+.stat {
+    padding: 28px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    border-left: 1px solid #22222d;
+}
+.stat:first-child {
+    padding-left: 0;
+    border-left: 0;
+}
+.num {
+    font-size: 38px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.sec { padding: 72px 0 32px; }
+.sec .wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+.sec-head {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.sec-head p {
+    margin: 0;
+    font-size: 16px;
+}
+.search-card {
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+.search-row {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.search-field {
+    position: relative;
+    flex: 1 1 360px;
+}
+.search-field svg {
+    position: absolute;
+    left: 16px;
+    top: 15px;
+    transition: transform .2s;
+}
+.search-field:focus-within svg { transform: scale(1.12); }
+.search-field .input {
+    height: 50px;
+    padding-left: 46px;
+    font-size: 17px;
+}
+.search-btn { min-height: 50px; }
+.pills {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.pill {
+    min-height: 38px;
+    padding: 0 16px;
+    border-radius: 999px;
+    border: 1px solid #2f2f3e;
+    background: transparent;
+    color: #c9c9d6;
+    font: 600 14px 'Titillium Web', sans-serif;
+    cursor: pointer;
+    transition: background .2s, border-color .2s, color .2s, transform .15s;
+}
+.pill:hover {
+    border-color: #5a5a6e;
+    color: #fff;
+}
+.pill:active { transform: scale(.95); }
+.pill.on {
+    background: #e10600;
+    border-color: #e10600;
+    color: #fff;
+}
+.results {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+.results-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.results-for {
+    font-size: 18px;
+    font-weight: 600;
+}
+.group { overflow: hidden; }
+.group-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 16px 18px;
+    border-bottom: 1px solid #262633;
+}
+.group-title {
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    font-size: 14px;
+}
+.code {
+    background: #f4f4f6;
+    color: #0d0d12;
+    padding: 2px 6px;
+    border-radius: 3px;
     font-size: 13px;
-    padding-bottom: 30px;
+    font-weight: 700;
+}
+.wins {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+}
+.wbar {
+    width: 120px;
+    height: 6px;
+    border-radius: 3px;
+    background: #262633;
+    overflow: hidden;
+    display: inline-block;
+}
+.wbar span {
+    display: block;
+    width: 0;
+    height: 100%;
+    background: #e10600;
+    transition: width .9s cubic-bezier(.2, .7, .2, 1);
+}
+.wins-num {
+    min-width: 32px;
+    font-weight: 700;
+}
+.empty {
+    padding: 40px 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    text-align: center;
+    border-style: dashed;
+}
+.empty-title {
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.create {
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+.grid-form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
+    gap: 12px;
+}
+.span2 { grid-column: span 2; }
+.create-row {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    align-items: flex-end;
+}
+.create-row .field { flex: 1 1 420px; }
+.acts {
+    display: inline-flex;
+    gap: 8px;
+}
+.edit {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 220px;
+    animation: fade .3s ease both;
+}
+
+.lookups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr));
+    gap: 20px;
+}
+.look {
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.look h3 {
+    margin: 0 0 4px 0;
+    font: 700 18px 'Titillium Web', sans-serif;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+}
+.look-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+.look-form {
+    display: flex;
+    gap: 10px;
+}
+
+.foot { margin-top: 56px; }
+.foot .wrap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding-top: 28px;
+    padding-bottom: 36px;
+    color: #8f8fa3;
+    font-size: 14px;
+}
+.foot-logo {
+    font: italic 700 16px 'Titillium Web', sans-serif;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: #c9c9d6;
+}
+.foot-logo span { color: #ff5a52; }
+
+.gen-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    background-color: #08080b;
+    background-image: radial-gradient(ellipse 60% 45% at 50% 38%, rgba(225, 6, 0, .12), transparent 70%);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity .35s, visibility .35s;
+}
+.gen-screen.show {
+    opacity: 1;
+    visibility: visible;
+}
+.gen-top {
+    padding: 18px 32px;
+    font: italic 700 20px/1 'Titillium Web', sans-serif;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+.gen-top span { color: #ff5a52; }
+.gen-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 40px;
+    padding: 24px;
+}
+.gantry {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+.beam {
+    width: min(560px, 92vw);
+    height: 14px;
+    background: #15151b;
+    border: 1px solid #24242e;
+    border-radius: 3px;
+}
+.pods {
+    display: flex;
+    gap: 14px;
+    margin-top: -4px;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+.pod {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px 14px;
+    background: #111116;
+    border: 1px solid #24242e;
+    border-radius: 10px;
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, .04);
+    opacity: 0;
+    transform: translateY(-10px);
+    transition: opacity .4s, transform .4s cubic-bezier(.2, .7, .2, 1);
+}
+.gen-screen.show .pod {
+    opacity: 1;
+    transform: none;
+}
+.pod:nth-child(2) { transition-delay: .05s; }
+.pod:nth-child(3) { transition-delay: .1s; }
+.pod:nth-child(4) { transition-delay: .15s; }
+.pod:nth-child(5) { transition-delay: .2s; }
+.bulb {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    background: #2a0b0b;
+    box-shadow: inset 0 3px 6px rgba(0, 0, 0, .6);
+    transition: background .1s, box-shadow .1s;
+}
+.pod.on .bulb {
+    background: #ff2a1f;
+    box-shadow: 0 0 22px 4px rgba(255, 42, 31, .7), inset 0 -4px 8px rgba(120, 0, 0, .5);
+}
+.gen-screen.go .pod .bulb {
+    background: #2a0b0b;
+    box-shadow: inset 0 3px 6px rgba(0, 0, 0, .6);
+}
+.gen-text {
+    position: relative;
+    min-height: 128px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+}
+.gen-wait {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    transition: opacity .2s;
+}
+.gen-wait h2 {
+    margin: 0;
+    font: 900 44px/1 'Titillium Web', sans-serif;
+    text-transform: uppercase;
+}
+.gen-info {
+    margin: 0;
+    font-size: 15px;
+    color: #a3a3b5;
+}
+.sweep {
+    position: relative;
+    height: 3px;
+    width: 280px;
+    max-width: 100%;
+    background: #1f1f29;
+    border-radius: 2px;
+    overflow: hidden;
+}
+.sweep span {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 35%;
+    background: #e10600;
+    border-radius: 2px;
+    animation: sweep 1.4s cubic-bezier(.45, 0, .55, 1) infinite;
+}
+@keyframes sweep { from { left: -35%; } to { left: 100%; } }
+.gen-go {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font: italic 900 72px/1 'Titillium Web', sans-serif;
+    text-transform: uppercase;
+    opacity: 0;
+    transform: scale(.9);
+    transition: opacity .2s, transform .4s cubic-bezier(.2, .7, .2, 1);
+}
+.gen-go span { color: #ff5a52; }
+.gen-screen.go .gen-wait { opacity: 0; }
+.gen-screen.go .gen-go {
+    opacity: 1;
+    transform: none;
+}
+.strip {
+    position: relative;
+    height: 120px;
+    overflow: hidden;
+    background: #101015;
+    background-image: radial-gradient(rgba(255, 255, 255, .035) 1px, transparent 1px);
+    background-size: 5px 5px;
+}
+.strip .edge {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 8px;
+    background: repeating-linear-gradient(90deg, #e10600 0 36px, #f4f4f6 36px 72px);
+}
+.slot {
+    position: absolute;
+    top: 22px;
+    bottom: 22px;
+    left: 10%;
+    width: 250px;
+    border: 2px solid rgba(255, 255, 255, .22);
+    border-right: 0;
+}
+.racer {
+    position: absolute;
+    top: 50%;
+    left: 11%;
+    width: 196px;
+    margin-top: -37px;
+    animation: idle .16s linear infinite;
+}
+.racer svg {
+    display: block;
+    filter: drop-shadow(0 10px 8px rgba(0, 0, 0, .6));
+}
+@keyframes idle { 50% { transform: translateY(.8px); } }
+.gen-screen.go .racer { animation: launch .9s cubic-bezier(.7, 0, .9, .4) forwards; }
+@keyframes launch { to { left: calc(100% + 60px); } }
+
+.rise { animation: rise .7s cubic-bezier(.2, .7, .2, 1) both; }
+.fade { animation: fade .4s ease both; }
+.reveal {
+    opacity: 0;
+    transform: translateY(18px);
+    transition: opacity .7s ease, transform .7s cubic-bezier(.2, .7, .2, 1);
+}
+.reveal.in {
+    opacity: 1;
+    transform: none;
+}
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+@media (max-width: 640px) {
+    .top { position: static; }
+    .top .wrap { padding: 0 20px; column-gap: 0; }
+    .nav { gap: 18px; }
+    .navlink { padding: 12px 2px 10px; }
+    .user { padding-bottom: 10px; }
+    .hero h1 { font-size: 44px; }
+    .span2 { grid-column: auto; }
+    .gen-wait h2 { font-size: 30px; }
+    .gen-go { font-size: 48px; }
+    .bulb { width: 34px; height: 34px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+        scroll-behavior: auto !important;
+    }
+    .reveal {
+        opacity: 1;
+        transform: none;
+    }
+    .car { left: 62%; }
 }
 </style>
 </head>
 <body>
 
-<div class="topbar">
-    <h1>Lights Out Trivia</h1>
+<header class="top">
+    <div class="wrap">
+        <a class="logo" href="/">
+            <span class="lights" aria-hidden="true"><span class="lt l1"></span><span class="lt l2"></span><span class="lt l3"></span><span class="lt l4"></span><span class="lt l5"></span></span>
+            <span class="logo-text">Lights Out <span>Trivia</span></span>
+        </a>
+        <nav class="nav" aria-label="Main">
+            <a class="navlink active" href="/" aria-current="page">Home</a>
+            <a class="navlink" href="/leaderboard.html">Leaderboard</a>
+            <a class="navlink" id="navLogin" href="/login.html">Log in</a>
+            <div class="user" id="navUser">
+                <span class="uname"><span class="avatar" id="navAvatar"></span><span id="navName"></span></span>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="logout()">Log out</button>
+            </div>
+        </nav>
+    </div>
+</header>
+<div class="kerb"></div>
+
+<section class="hero">
+    <div class="wrap">
+        <div class="hero-copy rise">
+            <span class="eyebrow">F1 trivia · Seasons 1979 – 2024</span>
+            <h1>Every quiz is built <em>live</em> from real race data.</h1>
+            <p class="lead">No fixed question bank. Pick an era and a difficulty and we query 46 seasons of results, standings and qualifying to build your questions. On Hard, the wrong answers are the drivers who really finished closest.</p>
+            <div class="actions">
+                <a class="btn" href="#generate">Generate a quiz
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+                </a>
+                <a class="btn btn-ghost" href="/leaderboard.html">See the standings</a>
+            </div>
+        </div>
+
+        <form id="generate" class="card gen rise" style="animation-delay: .12s" novalidate onsubmit="generateQuiz(); return false;">
+            <div class="gen-head">
+                <div>
+                    <h2>Generate a quiz</h2>
+                    <span class="muted" style="font-size: 14px">Fresh questions, built in a few seconds.</span>
+                </div>
+                <span class="lights" aria-hidden="true"><span class="lt l1"></span><span class="lt l2"></span><span class="lt l3"></span><span class="lt l4"></span><span class="lt l5"></span></span>
+            </div>
+            <div class="field">
+                <label class="label" for="genTitle">Quiz title</label>
+                <input class="input" id="genTitle" type="text" placeholder="e.g. Turbo-hybrid showdown">
+            </div>
+            <div class="two">
+                <div class="field">
+                    <label class="label" for="genFrom">Era from</label>
+                    <input class="input mono" id="genFrom" type="number" min="1979" max="2024" placeholder="2005">
+                </div>
+                <div class="field">
+                    <label class="label" for="genTo">Era to</label>
+                    <input class="input mono" id="genTo" type="number" min="1979" max="2024" placeholder="2021">
+                </div>
+            </div>
+            <div class="field">
+                <span class="label">Questions</span>
+                <div class="segs" id="countSegs" role="group" aria-label="Number of questions">
+                    <span class="thumb"></span>
+                    <button type="button" class="seg on" aria-pressed="true" onclick="pickSeg('countSegs', '5', this)">5</button>
+                    <button type="button" class="seg" aria-pressed="false" onclick="pickSeg('countSegs', '10', this)">10</button>
+                </div>
+            </div>
+            <div class="field">
+                <span class="label">Difficulty</span>
+                <div class="segs" id="diffSegs" role="group" aria-label="Difficulty">
+                    <span class="thumb"></span>
+                    <button type="button" class="seg" aria-pressed="false" onclick="pickSeg('diffSegs', 'EASY', this)"><span class="tyre" aria-hidden="true"></span>Easy</button>
+                    <button type="button" class="seg" aria-pressed="false" onclick="pickSeg('diffSegs', 'MEDIUM', this)"><span class="tyre tyre-MEDIUM" aria-hidden="true"></span>Medium</button>
+                    <button type="button" class="seg" aria-pressed="false" onclick="pickSeg('diffSegs', 'HARD', this)"><span class="tyre tyre-HARD" aria-hidden="true"></span>Hard</button>
+                    <button type="button" class="seg on" aria-pressed="true" onclick="pickSeg('diffSegs', 'MIXED', this)"><span class="tyre tyre-MIXED" aria-hidden="true"></span>Mixed</button>
+                </div>
+                <span class="muted hint" id="diffHint">Mixed: every question gets its own difficulty.</span>
+            </div>
+            <div class="notice" id="genError" role="alert" style="display: none">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ff5a52" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v6M12 16.5v.5"></path></svg>
+                <span></span>
+            </div>
+            <button type="submit" class="btn gen-btn" id="genBtn">Lights out, generate</button>
+        </form>
+    </div>
+</section>
+
+<div class="track" aria-hidden="true">
+    <div class="edge" style="top: 0"></div>
+    <div class="edge" style="bottom: 0"></div>
+    <div class="lane"></div>
+    <div class="finish"></div>
+    <div class="car">
+        <span class="streak" style="left: -170px; top: 24px; width: 150px"></span>
+        <span class="streak" style="left: -120px; top: 42px; width: 110px"></span>
+        <span class="streak" style="left: -190px; top: 60px; width: 170px"></span>
+        <svg viewBox="0 0 240 90" width="224" height="84">
+            <rect x="212" y="8" width="13" height="74" rx="2" fill="#17171f"></rect>
+            <rect x="212" y="8" width="13" height="6" fill="#f4f4f6"></rect>
+            <rect x="212" y="76" width="13" height="6" fill="#f4f4f6"></rect>
+            <path d="M62 34 L44 18 M62 56 L44 72 M158 38 L176 20 M158 52 L176 70" stroke="#3b3b48" stroke-width="2.5"></path>
+            <rect x="26" y="1" width="36" height="21" rx="5" fill="#0a0a0e" stroke="#33333f" stroke-width="1.5"></rect>
+            <rect x="26" y="68" width="36" height="21" rx="5" fill="#0a0a0e" stroke="#33333f" stroke-width="1.5"></rect>
+            <rect x="162" y="5" width="28" height="17" rx="4" fill="#0a0a0e" stroke="#33333f" stroke-width="1.5"></rect>
+            <rect x="162" y="68" width="28" height="17" rx="4" fill="#0a0a0e" stroke="#33333f" stroke-width="1.5"></rect>
+            <path d="M20 38 L60 31 L72 22 L138 22 L150 31 L204 39 L238 44 L238 46 L204 51 L150 59 L138 68 L72 68 L60 59 L20 52 Z" fill="#e10600"></path>
+            <path d="M78 26 L134 26 L142 32 L142 58 L134 64 L78 64 Z" fill="#b80500"></path>
+            <path d="M20 43 L238 44.4 L238 45.6 L20 47 Z" fill="#f4f4f6"></path>
+            <ellipse cx="128" cy="45" rx="15" ry="8" fill="#0a0a0e"></ellipse>
+            <path d="M113 38 Q152 45 113 52" fill="none" stroke="#2c2c36" stroke-width="3.5" stroke-linecap="round"></path>
+            <rect x="2" y="12" width="18" height="66" rx="2" fill="#17171f"></rect>
+            <rect x="4" y="12" width="14" height="6" fill="#e10600"></rect>
+            <rect x="4" y="72" width="14" height="6" fill="#e10600"></rect>
+            <rect class="rain" x="0" y="41" width="4" height="8" fill="#ff2a1f"></rect>
+        </svg>
+    </div>
 </div>
 
-<div class="container">
-
-    <div class="stats">
-        <div class="stat-box"><div class="number" id="drivers">-</div><div class="label">Drivers</div></div>
-        <div class="stat-box"><div class="number" id="races">-</div><div class="label">Races</div></div>
-        <div class="stat-box"><div class="number" id="circuits">-</div><div class="label">Circuits</div></div>
-        <div class="stat-box"><div class="number" id="constructors">-</div><div class="label">Constructors</div></div>
+<section class="stats">
+    <div class="wrap">
+        <div class="stat"><span class="mono num" id="drivers">-</span><span class="label">Drivers</span></div>
+        <div class="stat"><span class="mono num" id="races">-</span><span class="label">Races</span></div>
+        <div class="stat"><span class="mono num" id="circuits">-</span><span class="label">Circuits</span></div>
+        <div class="stat"><span class="mono num" id="constructors">-</span><span class="label">Constructors</span></div>
     </div>
+</section>
 
-    <div class="section">
-        <h2>Driver Search</h2>
-        <p class="desc">Search for a driver to see their total race wins.</p>
-        <div class="form-row">
-            <input type="text" id="searchBox" placeholder="Enter a driver name">
-            <button onclick="searchDrivers()" style="flex:0">Search</button>
+<section class="sec reveal" id="search">
+    <div class="wrap">
+        <div class="sec-head">
+            <span class="eyebrow">Keyword search</span>
+            <h2 class="h2">Search the paddock</h2>
+            <p class="muted">One box for quizzes, questions, drivers and teams.</p>
         </div>
-        <div id="driverResults"></div>
+        <form class="card search-card" novalidate onsubmit="runSearch(); return false;">
+            <div class="search-row">
+                <div class="search-field">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#a3a3b5" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+                    <input class="input" id="searchBox" type="text"placeholder="Try hamilton, ferrari or championship" aria-label="Search">
+                </div>
+                <button type="submit" class="btn search-btn" id="searchBtn">Search</button>
+            </div>
+            <div class="pills" id="typePills">
+                <span class="label" style="margin-right: 4px">Show</span>
+                <button type="button" class="pill on" aria-pressed="true" onclick="pickType('all', this)">All</button>
+                <button type="button" class="pill" aria-pressed="false" onclick="pickType('quiz', this)">Quizzes</button>
+                <button type="button" class="pill" aria-pressed="false" onclick="pickType('question', this)">Questions</button>
+                <button type="button" class="pill" aria-pressed="false" onclick="pickType('driver', this)">Drivers</button>
+                <button type="button" class="pill" aria-pressed="false" onclick="pickType('team', this)">Teams</button>
+            </div>
+        </form>
+        <div class="results" id="searchResults"></div>
     </div>
+</section>
 
-    <div class="section">
-        <h2>Circuit Kings</h2>
-        <p class="desc">Driver with the most wins at each circuit. Ties show up as separate rows.</p>
-        <button onclick="circuitKings()">Run Query</button>
-        <div id="kingsResults"></div>
-    </div>
-
-    <div class="section">
-        <h2>My Quizzes</h2>
-        <p class="desc">Create a custom quiz, edit it or delete it.</p>
-        <div class="form-row">
-            <input type="text" id="title" placeholder="Quiz title" style="flex:2">
-            <input type="text" id="category" placeholder="Category">
-            <input type="number" id="startYear" placeholder="Start year">
-            <input type="number" id="endYear" placeholder="End year">
+<section class="sec reveal" id="quizzes">
+    <div class="wrap">
+        <div class="sec-head">
+            <span class="eyebrow">Custom quizzes</span>
+            <h2 class="h2">My quizzes</h2>
+            <p class="muted">Build your own quiz, then play, edit or delete it.</p>
         </div>
-        <div class="form-row">
-            <input type="text" id="description" placeholder="Description (optional)">
-            <button onclick="createQuiz()" style="flex:0; white-space:nowrap">Create Quiz</button>
+        <form class="card create" novalidate onsubmit="createQuiz(); return false;">
+            <div class="grid-form">
+                <div class="field span2">
+                    <label class="label" for="title">Title</label>
+                    <input class="input" id="title" type="text" placeholder="Quiz title">
+                </div>
+                <div class="field">
+                    <label class="label" for="category">Category</label>
+                    <input class="input" id="category" type="text" placeholder="e.g. Champions">
+                </div>
+                <div class="field">
+                    <label class="label" for="startYear">Era from</label>
+                    <input class="input mono" id="startYear" type="number" placeholder="2010">
+                </div>
+                <div class="field">
+                    <label class="label" for="endYear">Era to</label>
+                    <input class="input mono" id="endYear" type="number" placeholder="2020">
+                </div>
+                <div class="field">
+                    <label class="label" for="numQuestions">Questions</label>
+                    <select class="input" id="numQuestions"><option value="5">5</option><option value="10">10</option></select>
+                </div>
+                <div class="field">
+                    <label class="label" for="difficulty">Difficulty</label>
+                    <select class="input" id="difficulty"><option value="MIXED">Mixed</option><option value="EASY">Easy</option><option value="MEDIUM">Medium</option><option value="HARD">Hard</option></select>
+                </div>
+            </div>
+            <div class="create-row">
+                <div class="field">
+                    <label class="label" for="description">Description (optional)</label>
+                    <input class="input" id="description" type="text" placeholder="What is this quiz about?">
+                </div>
+                <button type="submit" class="btn" id="createBtn">Create quiz</button>
+            </div>
+            <div class="notice" id="createError" role="alert" style="display: none">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ff5a52" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v6M12 16.5v.5"></path></svg>
+                <span></span>
+            </div>
+        </form>
+        <div id="quizList">
+            <div class="loading"><span class="ld"><span></span><span></span><span></span><span></span><span></span></span><span>Loading quizzes...</span></div>
         </div>
-        <div id="quizList"></div>
     </div>
+</section>
 
+<section class="sec reveal" id="records">
+    <div class="wrap">
+        <div class="sec-head">
+            <span class="eyebrow">Paddock data</span>
+            <h2 class="h2">Records &amp; lookups</h2>
+        </div>
+        <div class="lookups">
+            <div class="card look">
+                <div>
+                    <h3>Driver lookup</h3>
+                    <span class="muted" style="font-size: 14px">Search for a driver to see their total race wins.</span>
+                </div>
+                <form class="look-form" novalidate onsubmit="searchDrivers(); return false;">
+                    <input class="input" id="driverBox" type="text" placeholder="Enter a driver name" aria-label="Driver name">
+                    <button type="submit" class="btn btn-dark" id="driverBtn">Search</button>
+                </form>
+                <div id="driverResults"></div>
+            </div>
+            <div class="card look">
+                <div class="look-head">
+                    <div>
+                        <h3>Circuit kings</h3>
+                        <span class="muted" style="font-size: 14px">Driver with the most wins at each circuit. Ties show up as separate rows.</span>
+                    </div>
+                    <button type="button" class="btn btn-dark btn-sm" id="kingsBtn" onclick="circuitKings()">Run query</button>
+                </div>
+                <div id="kingsResults"></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<footer class="foot">
+    <div class="kerb"></div>
+    <div class="wrap">
+        <span class="foot-logo">Lights Out <span>Trivia</span></span>
+        <span>CS 411 · Team 058 · JOINtheDarkSide</span>
+        <span class="mono" style="font-size: 13px">Quiz eras 1979 – 2024</span>
+    </div>
+</footer>
+
+<div class="gen-screen" id="genScreen" role="status" aria-live="polite">
+    <div class="gen-top">Lights Out <span>Trivia</span></div>
+    <div class="gen-main">
+        <div class="gantry" aria-hidden="true">
+            <div class="beam"></div>
+            <div class="pods">
+                <div class="pod"><span class="bulb"></span><span class="bulb"></span></div>
+                <div class="pod"><span class="bulb"></span><span class="bulb"></span></div>
+                <div class="pod"><span class="bulb"></span><span class="bulb"></span></div>
+                <div class="pod"><span class="bulb"></span><span class="bulb"></span></div>
+                <div class="pod"><span class="bulb"></span><span class="bulb"></span></div>
+            </div>
+        </div>
+        <div class="gen-text">
+            <div class="gen-wait">
+                <h2>Generating your quiz...</h2>
+                <p class="mono gen-info" id="genInfo"></p>
+                <div class="sweep"><span></span></div>
+            </div>
+            <div class="gen-go">Lights out<span>.</span></div>
+        </div>
+    </div>
+    <div class="strip" aria-hidden="true">
+        <div class="edge" style="top: 0"></div>
+        <div class="edge" style="bottom: 0"></div>
+        <div class="slot"></div>
+        <div class="racer">
+            <svg viewBox="0 0 240 90" width="196" height="74">
+                <rect x="212" y="8" width="13" height="74" rx="2" fill="#17171f"></rect>
+                <rect x="212" y="8" width="13" height="6" fill="#f4f4f6"></rect>
+                <rect x="212" y="76" width="13" height="6" fill="#f4f4f6"></rect>
+                <path d="M62 34 L44 18 M62 56 L44 72 M158 38 L176 20 M158 52 L176 70" stroke="#3b3b48" stroke-width="2.5"></path>
+                <rect x="26" y="1" width="36" height="21" rx="5" fill="#0a0a0e" stroke="#33333f" stroke-width="1.5"></rect>
+                <rect x="26" y="68" width="36" height="21" rx="5" fill="#0a0a0e" stroke="#33333f" stroke-width="1.5"></rect>
+                <rect x="162" y="5" width="28" height="17" rx="4" fill="#0a0a0e" stroke="#33333f" stroke-width="1.5"></rect>
+                <rect x="162" y="68" width="28" height="17" rx="4" fill="#0a0a0e" stroke="#33333f" stroke-width="1.5"></rect>
+                <path d="M20 38 L60 31 L72 22 L138 22 L150 31 L204 39 L238 44 L238 46 L204 51 L150 59 L138 68 L72 68 L60 59 L20 52 Z" fill="#e10600"></path>
+                <path d="M78 26 L134 26 L142 32 L142 58 L134 64 L78 64 Z" fill="#b80500"></path>
+                <path d="M20 43 L238 44.4 L238 45.6 L20 47 Z" fill="#f4f4f6"></path>
+                <ellipse cx="128" cy="45" rx="15" ry="8" fill="#0a0a0e"></ellipse>
+                <path d="M113 38 Q152 45 113 52" fill="none" stroke="#2c2c36" stroke-width="3.5" stroke-linecap="round"></path>
+                <rect x="2" y="12" width="18" height="66" rx="2" fill="#17171f"></rect>
+                <rect x="4" y="12" width="14" height="6" fill="#e10600"></rect>
+                <rect x="4" y="72" width="14" height="6" fill="#e10600"></rect>
+                <rect x="0" y="41" width="4" height="8" fill="#ff2a1f"></rect>
+            </svg>
+        </div>
+    </div>
 </div>
 
-<footer>CS 411 - Team 058 (JOINtheDarkSide)</footer>
 <div id="notice"></div>
 
 <script>
 var allQuizzes = [];
-
-function showNotice(text, isError) {
-    var box = document.getElementById("notice");
-    box.innerText = text;
-    box.style.borderLeftColor = isError ? "#ff6b6b" : "#2ecc71";
-    box.style.display = "block";
-    setTimeout(function() { box.style.display = "none"; }, 2500);
-}
+var freshId = null;
+var genCount = 5;
+var genDiff = "MIXED";
+var searchType = "all";
+var lightTimer = null;
+var noticeTimer = null;
+var diffHints = {
+    EASY: "Easy: wrong answers are random point scorers from the era.",
+    MEDIUM: "Medium: a mix of random and close rivals.",
+    HARD: "Hard: wrong answers are the closest real competitors.",
+    MIXED: "Mixed: every question gets its own difficulty."
+};
+var errorIcon = "<svg width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='#ff5a52' stroke-width='2.2' stroke-linecap='round'><circle cx='12' cy='12' r='9'></circle><path d='M12 7v6M12 16.5v.5'></path></svg>";
+var quizIcon = "<svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='#ff5a52' stroke-width='2'><rect x='4' y='3' width='16' height='18' rx='2'></rect><path d='M8 8h8M8 12h8M8 16h5'></path></svg>";
+var questionIcon = "<svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='#ff5a52' stroke-width='2' stroke-linecap='round'><circle cx='12' cy='12' r='9'></circle><path d='M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.5'></path></svg>";
+var driverIcon = "<svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='#ff5a52' stroke-width='2'><path d='M4 15c0-5 3.6-9 8-9s8 4 8 9'></path><path d='M3 15h18v3H3z'></path><path d='M12 6v4'></path></svg>";
+var teamIcon = "<svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='#ff5a52' stroke-width='2' stroke-linejoin='round'><path d='M5 21V4h11l-2 4 2 4H5'></path></svg>";
 
 function clean(text) {
-    if (text === null || text === undefined) return "";
+    if (text === null || text === undefined) {
+        return "";
+    }
     return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 async function getJSON(url, options) {
-    var res = await fetch(url, options);
-    var data = await res.json();
+    var res;
+    try {
+        res = await fetch(url, options);
+    } catch (err) {
+        throw new Error("Could not reach the server. Check that the app is running.");
+    }
+    var data = null;
+    try {
+        data = await res.json();
+    } catch (err) {
+        data = null;
+    }
     if (!res.ok) {
-        throw new Error(data.error || "Request failed");
+        if (res.status >= 500 || data === null || !data.error) {
+            throw new Error("Something went wrong on our side. Please try again.");
+        }
+        throw new Error(data.error);
     }
     return data;
+}
+
+function sendJSON(url, method, body) {
+    return getJSON(url, {
+        method: method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+    });
+}
+
+function wait(ms) {
+    return new Promise(function(resolve) {
+        setTimeout(resolve, ms);
+    });
+}
+
+function replay(el, name) {
+    el.classList.remove(name);
+    void el.offsetWidth;
+    el.classList.add(name);
+}
+
+function showNotice(text, isError) {
+    var box = document.getElementById("notice");
+    box.innerText = text;
+    box.classList.remove("error");
+    if (isError) {
+        box.classList.add("error");
+    }
+    box.classList.add("show");
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(function() {
+        box.classList.remove("show");
+    }, 3500);
+}
+
+function setBusy(button, text) {
+    button.setAttribute("data-label", button.innerHTML);
+    button.style.minWidth = button.offsetWidth + "px";
+    button.disabled = true;
+    button.classList.add("busy");
+    button.innerHTML = "<span class='spin'></span>" + text;
+}
+
+function setIdle(button) {
+    button.innerHTML = button.getAttribute("data-label");
+    button.style.minWidth = "";
+    button.disabled = false;
+    button.classList.remove("busy");
+}
+
+function setupNav() {
+    var username = localStorage.getItem("username");
+    if (username) {
+        document.getElementById("navLogin").style.display = "none";
+        document.getElementById("navUser").classList.add("show");
+        document.getElementById("navName").innerText = username;
+        document.getElementById("navAvatar").innerText = username.charAt(0).toUpperCase();
+    }
+}
+
+function logout() {
+    localStorage.clear();
+    window.location.href = "/login.html";
+}
+
+function loader(text) {
+    return "<div class='loading fade'><span class='ld'><span></span><span></span><span></span><span></span><span></span></span><span>" + text + "</span></div>";
+}
+
+function noticeHTML(text) {
+    return "<div class='notice fade'>" + errorIcon + "<span>" + clean(text) + "</span></div>";
+}
+
+function emptyCard(title, hint) {
+    var html = "<div class='card empty fade'>";
+    html += "<svg width='36' height='36' viewBox='0 0 24 24' fill='none' stroke='#5a5a6e' stroke-width='1.8'><circle cx='11' cy='11' r='7'></circle><path d='M20 20l-4-4M8 11h6'></path></svg>";
+    html += "<span class='empty-title'>" + title + "</span>";
+    html += "<span class='muted'>" + hint + "</span>";
+    html += "</div>";
+    return html;
+}
+
+function chip(text) {
+    if (text === null || text === undefined || text === "") {
+        return "<span class='muted'>-</span>";
+    }
+    return "<span class='chip'>" + clean(text) + "</span>";
+}
+
+function countText(n, one, many) {
+    if (n == 1) {
+        return n + " " + one;
+    }
+    return n + " " + many;
+}
+
+function niceLevel(level) {
+    return level.charAt(0) + level.substring(1).toLowerCase();
+}
+
+function showFormError(id, text) {
+    var box = document.getElementById(id);
+    box.querySelector("span").innerText = text;
+    box.style.display = "flex";
+    replay(box, "rise");
+}
+
+function hideFormError(id) {
+    document.getElementById(id).style.display = "none";
+}
+
+function fillBars(box) {
+    setTimeout(function() {
+        var bars = box.querySelectorAll(".wbar span");
+        for (var i = 0; i < bars.length; i++) {
+            bars[i].style.width = bars[i].getAttribute("data-w") + "%";
+        }
+    }, 120);
+}
+
+function winsCell(wins, max) {
+    var width = 0;
+    if (max > 0) {
+        width = Math.round(wins * 100 / max);
+    }
+    return "<td class='r'><span class='wins'><span class='wbar'><span data-w='" + width + "'></span></span><span class='mono wins-num'>" + wins + "</span></span></td>";
+}
+
+function countUp(el, target) {
+    var start = null;
+    function step(now) {
+        if (start === null) {
+            start = now;
+        }
+        var t = Math.min(1, (now - start) / 1400);
+        var eased = 1 - Math.pow(1 - t, 3);
+        el.innerText = Math.round(target * eased).toLocaleString();
+        if (t < 1) {
+            requestAnimationFrame(step);
+        }
+    }
+    requestAnimationFrame(step);
 }
 
 async function loadStats() {
     try {
         var data = await getJSON("/api/health");
-        document.getElementById("drivers").innerText = data.drivers.toLocaleString();
-        document.getElementById("races").innerText = data.races.toLocaleString();
-        document.getElementById("circuits").innerText = data.circuits;
-        document.getElementById("constructors").innerText = data.constructors;
+        countUp(document.getElementById("drivers"), data.drivers);
+        countUp(document.getElementById("races"), data.races);
+        countUp(document.getElementById("circuits"), data.circuits);
+        countUp(document.getElementById("constructors"), data.constructors);
     } catch (err) {
-        showNotice("Could not connect to database: " + err.message, true);
+        showNotice("Could not connect to the database. " + err.message, true);
     }
 }
 
-async function searchDrivers() {
-    var name = document.getElementById("searchBox").value.trim();
-    var out = document.getElementById("driverResults");
-    if (name == "") {
-        showNotice("Please type a driver name", true);
+function moveThumb(group) {
+    var box = document.getElementById(group);
+    var on = box.querySelector(".seg.on");
+    var thumb = box.querySelector(".thumb");
+    thumb.style.width = on.offsetWidth + "px";
+    thumb.style.transform = "translateX(" + (on.offsetLeft - 4) + "px)";
+    thumb.style.left = "4px";
+}
+
+function pickSeg(group, value, button) {
+    var buttons = document.querySelectorAll("#" + group + " .seg");
+    for (var i = 0; i < buttons.length; i++) {
+        buttons[i].classList.remove("on");
+        buttons[i].setAttribute("aria-pressed", "false");
+    }
+    button.classList.add("on");
+    button.setAttribute("aria-pressed", "true");
+    moveThumb(group);
+    if (group == "countSegs") {
+        genCount = Number(value);
+    } else {
+        genDiff = value;
+        var hint = document.getElementById("diffHint");
+        hint.innerText = diffHints[value];
+        replay(hint, "fade");
+    }
+}
+
+function startLights() {
+    var pods = document.querySelectorAll(".pod");
+    var count = 0;
+    for (var i = 0; i < pods.length; i++) {
+        pods[i].classList.remove("on");
+    }
+    clearInterval(lightTimer);
+    lightTimer = setInterval(function() {
+        if (count < pods.length) {
+            pods[count].classList.add("on");
+            count = count + 1;
+        } else {
+            clearInterval(lightTimer);
+        }
+    }, 450);
+}
+
+async function generateQuiz() {
+    var userId = localStorage.getItem("userId");
+    if (!userId) {
+        window.location.href = "/login.html";
         return;
     }
-    out.innerHTML = "<p class='msg'>Searching...</p>";
+    var title = document.getElementById("genTitle").value.trim();
+    var from = document.getElementById("genFrom").value.trim();
+    var to = document.getElementById("genTo").value.trim();
+    var error = "";
+    if (title == "") {
+        error = "Give your quiz a title";
+    } else if (from == "" || to == "") {
+        error = "Pick an era: enter both a start and an end year";
+    } else if (Number(from) < 1979 || Number(to) > 2024) {
+        error = "Our data covers 1979 to 2024, so pick years in that range";
+    } else if (Number(from) > Number(to)) {
+        error = "Start year must be before end year";
+    }
+    if (error != "") {
+        showFormError("genError", error);
+        return;
+    }
+    hideFormError("genError");
+
+    var button = document.getElementById("genBtn");
+    var screen = document.getElementById("genScreen");
+    setBusy(button, "Starting");
+    document.getElementById("genInfo").innerText = genCount + " questions · " + from + " – " + to + " · " + niceLevel(genDiff);
+    screen.classList.remove("go");
+    screen.classList.add("show");
+    startLights();
+    var started = Date.now();
     try {
-        var drivers = await getJSON("/api/drivers?q=" + encodeURIComponent(name));
-        if (drivers.length == 0) {
-            out.innerHTML = "<p class='msg'>No drivers found.</p>";
-            return;
+        var result = await sendJSON("/api/quizzes/generate", "POST", {
+            userId: userId,
+            title: title,
+            eraStartYear: from,
+            eraEndYear: to,
+            numQuestions: genCount,
+            difficulty: genDiff
+        });
+        var waited = Date.now() - started;
+        if (waited < 2500) {
+            await wait(2500 - waited);
         }
-        var html = "<table><tr><th>Name</th><th>Code</th><th>Nationality</th><th>Date of Birth</th><th class='right'>Wins</th></tr>";
-        for (var i = 0; i < drivers.length; i++) {
-            var d = drivers[i];
-            html += "<tr>";
-            html += "<td>" + clean(d.forename) + " " + clean(d.surname) + "</td>";
-            html += "<td>" + clean(d.code) + "</td>";
-            html += "<td>" + clean(d.nationality) + "</td>";
-            html += "<td>" + clean(d.dateOfBirth) + "</td>";
-            html += "<td class='right'>" + d.wins + "</td>";
+        clearInterval(lightTimer);
+        screen.classList.add("go");
+        await wait(1000);
+        window.location.href = "/play.html?quizId=" + result.quizId;
+    } catch (err) {
+        clearInterval(lightTimer);
+        screen.classList.remove("show");
+        setIdle(button);
+        showFormError("genError", err.message);
+    }
+}
+
+function pickType(type, button) {
+    var pills = document.querySelectorAll("#typePills .pill");
+    for (var i = 0; i < pills.length; i++) {
+        pills[i].classList.remove("on");
+        pills[i].setAttribute("aria-pressed", "false");
+    }
+    button.classList.add("on");
+    button.setAttribute("aria-pressed", "true");
+    searchType = type;
+    if (document.getElementById("searchBox").value.trim() != "") {
+        runSearch();
+    }
+}
+
+function groupStart(title, count, icon, delay) {
+    var html = "<div class='card group rise' style='animation-delay: " + delay + "s'>";
+    html += "<div class='group-head'>" + icon + "<span class='group-title'>" + title + "</span><span class='chip'>" + count + "</span></div>";
+    html += "<div class='scroll'><table class='t'>";
+    return html;
+}
+
+function searchHTML(q, data) {
+    var total = data.quizzes.length + data.questions.length + data.drivers.length + data.teams.length;
+    var parts = [];
+    if (data.quizzes.length > 0) {
+        parts.push(countText(data.quizzes.length, "quiz", "quizzes"));
+    }
+    if (data.questions.length > 0) {
+        parts.push(countText(data.questions.length, "question", "questions"));
+    }
+    if (data.drivers.length > 0) {
+        parts.push(countText(data.drivers.length, "driver", "drivers"));
+    }
+    if (data.teams.length > 0) {
+        parts.push(countText(data.teams.length, "team", "teams"));
+    }
+
+    var html = "<div class='results-head fade'><span class='results-for'>Results for &ldquo;" + clean(q) + "&rdquo;</span>";
+    html += "<span class='muted mono small'>" + countText(total, "result", "results");
+    if (parts.length > 1) {
+        html += " · " + parts.join(" · ");
+    }
+    html += "</span></div>";
+
+    if (total == 0) {
+        html += emptyCard("No results for &ldquo;" + clean(q) + "&rdquo;", "Try a driver like hamilton, a team like ferrari, or a word like championship.");
+        return html;
+    }
+
+    var delay = 0;
+    var i;
+    if (data.quizzes.length > 0) {
+        html += groupStart("Quizzes", data.quizzes.length, quizIcon, delay);
+        html += "<thead><tr><th>Title</th><th>Category</th><th class='r'>Questions</th><th></th></tr></thead><tbody>";
+        for (i = 0; i < data.quizzes.length; i++) {
+            var z = data.quizzes[i];
+            html += "<tr style='animation-delay: " + (delay + 0.1 + i * 0.04) + "s'>";
+            html += "<td><div class='strong'>" + clean(z.title) + "</div><div class='muted small'>" + clean(z.description) + "</div></td>";
+            html += "<td>" + chip(z.category) + "</td>";
+            html += "<td class='r mono'>" + z.questionCount + "</td>";
+            if (z.questionCount > 0) {
+                html += "<td class='r'><a class='btn btn-sm' href='/play.html?quizId=" + z.quizId + "'>Play</a></td>";
+            } else {
+                html += "<td class='r muted small'>No questions</td>";
+            }
             html += "</tr>";
         }
-        html += "</table>";
-        out.innerHTML = html;
-    } catch (err) {
-        out.innerHTML = "<p class='msg error'>" + clean(err.message) + "</p>";
+        html += "</tbody></table></div></div>";
+        delay = delay + 0.08;
     }
-}
 
-async function circuitKings() {
-    var out = document.getElementById("kingsResults");
-    out.innerHTML = "<p class='msg'>Running query...</p>";
-    try {
-        var rows = await getJSON("/api/circuit-kings");
-        var html = "<table><tr><th>#</th><th>Circuit</th><th>Driver</th><th class='right'>Wins</th></tr>";
-        for (var i = 0; i < rows.length; i++) {
-            html += "<tr><td>" + (i + 1) + "</td><td>" + clean(rows[i].circuit) + "</td>";
-            html += "<td>" + clean(rows[i].forename) + " " + clean(rows[i].surname) + "</td>";
-            html += "<td class='right'>" + rows[i].wins + "</td></tr>";
+    if (data.questions.length > 0) {
+        html += groupStart("Questions", data.questions.length, questionIcon, delay);
+        html += "<thead><tr><th>Question</th><th>Category</th><th>Difficulty</th></tr></thead><tbody>";
+        for (i = 0; i < data.questions.length; i++) {
+            var qu = data.questions[i];
+            var level = String(qu.difficulty).toUpperCase();
+            html += "<tr style='animation-delay: " + (delay + 0.1 + i * 0.04) + "s'>";
+            html += "<td class='strong'>" + clean(qu.text) + "</td>";
+            html += "<td>" + chip(qu.category) + "</td>";
+            html += "<td><span class='chip'><span class='tyre tyre-" + clean(level) + "'></span>" + clean(niceLevel(level)) + "</span></td>";
+            html += "</tr>";
         }
-        html += "</table>";
-        out.innerHTML = html;
-    } catch (err) {
-        out.innerHTML = "<p class='msg error'>" + clean(err.message) + "</p>";
+        html += "</tbody></table></div></div>";
+        delay = delay + 0.08;
     }
+
+    if (data.drivers.length > 0) {
+        var maxWins = 0;
+        for (i = 0; i < data.drivers.length; i++) {
+            if (data.drivers[i].wins > maxWins) {
+                maxWins = data.drivers[i].wins;
+            }
+        }
+        html += groupStart("Drivers", data.drivers.length, driverIcon, delay);
+        html += "<thead><tr><th>Driver</th><th>Code</th><th>Nationality</th><th class='r'>Wins</th></tr></thead><tbody>";
+        for (i = 0; i < data.drivers.length; i++) {
+            var d = data.drivers[i];
+            html += "<tr style='animation-delay: " + (delay + 0.1 + i * 0.04) + "s'>";
+            html += "<td class='strong'>" + clean(d.forename) + " " + clean(d.surname) + "</td>";
+            if (d.code) {
+                html += "<td><span class='mono code'>" + clean(d.code) + "</span></td>";
+            } else {
+                html += "<td class='muted'>-</td>";
+            }
+            html += "<td>" + clean(d.nationality) + "</td>";
+            html += winsCell(d.wins, maxWins);
+            html += "</tr>";
+        }
+        html += "</tbody></table></div></div>";
+        delay = delay + 0.08;
+    }
+
+    if (data.teams.length > 0) {
+        var maxTeam = 0;
+        for (i = 0; i < data.teams.length; i++) {
+            if (data.teams[i].wins > maxTeam) {
+                maxTeam = data.teams[i].wins;
+            }
+        }
+        html += groupStart("Teams", data.teams.length, teamIcon, delay);
+        html += "<thead><tr><th>Team</th><th>Nationality</th><th class='r'>Wins</th></tr></thead><tbody>";
+        for (i = 0; i < data.teams.length; i++) {
+            var tm = data.teams[i];
+            html += "<tr style='animation-delay: " + (delay + 0.1 + i * 0.04) + "s'>";
+            html += "<td class='strong'>" + clean(tm.name) + "</td>";
+            html += "<td>" + clean(tm.nationality) + "</td>";
+            html += winsCell(tm.wins, maxTeam);
+            html += "</tr>";
+        }
+        html += "</tbody></table></div></div>";
+    }
+    return html;
 }
 
-async function loadQuizzes() {
-    try {
-        allQuizzes = await getJSON("/api/quizzes");
-        showQuizzes(null);
-    } catch (err) {
-        showNotice(err.message, true);
-    }
-}
-
-function showQuizzes(editingId) {
-    var out = document.getElementById("quizList");
-    if (allQuizzes.length == 0) {
-        out.innerHTML = "<p class='msg'>No quizzes yet.</p>";
+async function runSearch() {
+    var q = document.getElementById("searchBox").value.trim();
+    var out = document.getElementById("searchResults");
+    var button = document.getElementById("searchBtn");
+    if (q == "") {
+        out.innerHTML = emptyCard("Type something to search", "Try a driver like hamilton, a team like ferrari, or a word like championship.");
+        document.getElementById("searchBox").focus();
         return;
     }
-    var html = "<table><tr><th>ID</th><th>Title</th><th>Category</th><th>Years</th><th>Description</th><th></th></tr>";
+    setBusy(button, "Searching");
+    out.innerHTML = loader("Searching the paddock...");
+    try {
+        var data = await getJSON("/api/search?q=" + encodeURIComponent(q) + "&type=" + searchType);
+        out.innerHTML = searchHTML(q, data);
+        fillBars(out);
+    } catch (err) {
+        out.innerHTML = noticeHTML(err.message);
+    }
+    setIdle(button);
+}
+
+async function loadQuizzes(animate) {
+    var out = document.getElementById("quizList");
+    try {
+        allQuizzes = await getJSON("/api/quizzes");
+        showQuizzes(null, animate);
+    } catch (err) {
+        out.innerHTML = noticeHTML(err.message);
+    }
+}
+
+function showQuizzes(editingId, animate) {
+    var out = document.getElementById("quizList");
+    if (allQuizzes.length == 0) {
+        out.innerHTML = emptyCard("No quizzes yet", "Create your first custom quiz with the form above.");
+        return;
+    }
+    var tableClass = "t";
+    if (!animate) {
+        tableClass = "t still";
+    }
+    var html = "<div class='card'><div class='scroll'><table class='" + tableClass + "'>";
+    html += "<thead><tr><th>#</th><th>Quiz</th><th>Category</th><th>Era</th><th>Created</th><th></th></tr></thead><tbody>";
     for (var i = 0; i < allQuizzes.length; i++) {
         var q = allQuizzes[i];
-        var years = "";
+        var years = "<span class='muted'>All eras</span>";
         if (q.eraStartYear || q.eraEndYear) {
-            years = (q.eraStartYear || "?") + " - " + (q.eraEndYear || "?");
+            years = (q.eraStartYear || "?") + " – " + (q.eraEndYear || "?");
         }
-        html += "<tr><td>" + q.quizId + "</td>";
+        var created = "";
+        if (q.createdAt) {
+            created = q.createdAt.substring(0, 10);
+        }
+        var rowClass = "";
+        if (q.quizId == freshId) {
+            rowClass = " class='fresh'";
+        }
+        html += "<tr id='quiz" + q.quizId + "'" + rowClass + " style='animation-delay: " + (i * 0.04) + "s'>";
+        html += "<td class='mono muted'>" + q.quizId + "</td>";
         if (q.quizId == editingId) {
-            html += "<td><input type='text' id='editTitle' value=\"" + clean(q.title) + "\"></td>";
-            html += "<td>" + clean(q.category) + "</td><td>" + years + "</td>";
-            html += "<td><input type='text' id='editDesc' value=\"" + clean(q.description) + "\"></td>";
-            html += "<td class='right'><button class='btn-small' onclick='saveQuiz(" + q.quizId + ")'>Save</button> ";
-            html += "<button class='btn-small btn-grey' onclick='showQuizzes(null)'>Cancel</button></td>";
+            html += "<td><div class='edit'>";
+            html += "<input class='input input-sm' id='editTitle' placeholder='Title' value=\"" + clean(q.title) + "\">";
+            html += "<input class='input input-sm' id='editDesc' placeholder='Description' value=\"" + clean(q.description) + "\">";
+            html += "</div></td>";
+            html += "<td>" + chip(q.category) + "</td><td class='mono'>" + years + "</td><td class='mono muted small'>" + created + "</td>";
+            html += "<td class='r'><div class='acts'><button type='button' class='btn btn-sm' id='saveBtn' onclick='saveQuiz(" + q.quizId + ")'>Save</button>";
+            html += "<button type='button' class='btn btn-sm btn-ghost' onclick='showQuizzes(null, false)'>Cancel</button></div></td>";
         } else {
-            html += "<td>" + clean(q.title) + "</td><td>" + clean(q.category) + "</td><td>" + years + "</td>";
-            html += "<td>" + clean(q.description) + "</td>";
-            html += "<td class='right'><button class='btn-small btn-grey' onclick='showQuizzes(" + q.quizId + ")'>Edit</button> ";
-            html += "<button class='btn-small' onclick='deleteQuiz(" + q.quizId + ")'>Delete</button></td>";
+            html += "<td><div class='strong'>" + clean(q.title) + "</div><div class='muted small'>" + clean(q.description) + "</div></td>";
+            html += "<td>" + chip(q.category) + "</td><td class='mono'>" + years + "</td><td class='mono muted small'>" + created + "</td>";
+            html += "<td class='r'><div class='acts'><a class='btn btn-sm' href='/play.html?quizId=" + q.quizId + "'>Play</a>";
+            html += "<button type='button' class='btn btn-sm btn-dark' onclick='showQuizzes(" + q.quizId + ", false)'>Edit</button>";
+            html += "<button type='button' class='btn btn-sm btn-ghost' onclick='deleteQuiz(" + q.quizId + ", this)'>Delete</button></div></td>";
         }
         html += "</tr>";
     }
-    html += "</table>";
+    html += "</tbody></table></div></div>";
     out.innerHTML = html;
+    freshId = null;
+    if (editingId) {
+        var titleBox = document.getElementById("editTitle");
+        titleBox.focus();
+        titleBox.addEventListener("keyup", function(e) {
+            if (e.key == "Enter") {
+                saveQuiz(editingId);
+            }
+        });
+    }
 }
 
 async function createQuiz() {
     var quiz = {
-        title: document.getElementById("title").value,
-        category: document.getElementById("category").value,
-        description: document.getElementById("description").value,
-        eraStartYear: document.getElementById("startYear").value,
-        eraEndYear: document.getElementById("endYear").value
+        title: document.getElementById("title").value.trim(),
+        category: document.getElementById("category").value.trim(),
+        description: document.getElementById("description").value.trim(),
+        eraStartYear: document.getElementById("startYear").value.trim(),
+        eraEndYear: document.getElementById("endYear").value.trim(),
+        numQuestions: Number(document.getElementById("numQuestions").value),
+        difficulty: document.getElementById("difficulty").value
     };
-    if (quiz.title.trim() == "") {
-        showNotice("Quiz title is required", true);
+    var error = "";
+    if (quiz.title == "") {
+        error = "Quiz title is required";
+    } else if ((quiz.eraStartYear == "") != (quiz.eraEndYear == "")) {
+        error = "Enter both era years, or leave both empty";
+    } else if (quiz.eraStartYear != "" && Number(quiz.eraStartYear) > Number(quiz.eraEndYear)) {
+        error = "Start year must be before end year";
+    }
+    if (error != "") {
+        showFormError("createError", error);
         return;
     }
+    hideFormError("createError");
+
+    var button = document.getElementById("createBtn");
+    setBusy(button, "Building quiz");
     try {
-        var result = await getJSON("/api/quizzes", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(quiz)
-        });
+        var result = await sendJSON("/api/quizzes", "POST", quiz);
         document.getElementById("title").value = "";
         document.getElementById("category").value = "";
         document.getElementById("description").value = "";
         document.getElementById("startYear").value = "";
         document.getElementById("endYear").value = "";
-        showNotice("Quiz " + result.quizId + " created");
-        loadQuizzes();
+        freshId = result.quizId;
+        showNotice("Quiz " + result.quizId + " created with " + result.questionCount + " questions");
+        await loadQuizzes(false);
     } catch (err) {
-        showNotice(err.message, true);
+        showFormError("createError", err.message);
     }
+    setIdle(button);
 }
 
 async function saveQuiz(id) {
     var newTitle = document.getElementById("editTitle").value;
     var newDesc = document.getElementById("editDesc").value;
+    var button = document.getElementById("saveBtn");
+    if (newTitle.trim() == "") {
+        showNotice("Quiz title is required", true);
+        return;
+    }
+    setBusy(button, "Saving");
     try {
-        await getJSON("/api/quizzes/" + id, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ title: newTitle, description: newDesc })
-        });
+        await sendJSON("/api/quizzes/" + id, "PUT", { title: newTitle, description: newDesc });
+        freshId = id;
         showNotice("Quiz " + id + " updated");
-        loadQuizzes();
+        await loadQuizzes(false);
     } catch (err) {
+        setIdle(button);
         showNotice(err.message, true);
     }
 }
 
-async function deleteQuiz(id) {
+async function deleteQuiz(id, button) {
     if (!confirm("Are you sure you want to delete quiz " + id + "?")) {
         return;
     }
+    setBusy(button, "Deleting");
     try {
         await getJSON("/api/quizzes/" + id, { method: "DELETE" });
+        var row = document.getElementById("quiz" + id);
+        row.style.animationDelay = "0s";
+        row.classList.add("leaving");
+        await wait(320);
         showNotice("Quiz " + id + " deleted");
-        loadQuizzes();
+        await loadQuizzes(false);
     } catch (err) {
+        setIdle(button);
         showNotice(err.message, true);
     }
 }
 
-document.getElementById("searchBox").addEventListener("keyup", function(e) {
-    if (e.key == "Enter") searchDrivers();
-});
+async function searchDrivers() {
+    var name = document.getElementById("driverBox").value.trim();
+    var out = document.getElementById("driverResults");
+    var button = document.getElementById("driverBtn");
+    if (name == "") {
+        showNotice("Please type a driver name", true);
+        return;
+    }
+    setBusy(button, "Searching");
+    out.innerHTML = loader("Searching drivers...");
+    try {
+        var drivers = await getJSON("/api/drivers?q=" + encodeURIComponent(name));
+        if (drivers.length == 0) {
+            out.innerHTML = "<p class='muted fade'>No drivers found.</p>";
+        } else {
+            var html = "<div class='scroll'><table class='t'><thead><tr><th>Name</th><th>Code</th><th>Nationality</th><th>Born</th><th class='r'>Wins</th></tr></thead><tbody>";
+            for (var i = 0; i < drivers.length; i++) {
+                var d = drivers[i];
+                html += "<tr style='animation-delay: " + (i * 0.04) + "s'>";
+                html += "<td class='strong'>" + clean(d.forename) + " " + clean(d.surname) + "</td>";
+                html += "<td class='mono'>" + clean(d.code) + "</td>";
+                html += "<td>" + clean(d.nationality) + "</td>";
+                html += "<td class='mono muted small'>" + clean(d.dateOfBirth) + "</td>";
+                html += "<td class='r mono strong'>" + d.wins + "</td>";
+                html += "</tr>";
+            }
+            html += "</tbody></table></div>";
+            out.innerHTML = html;
+        }
+    } catch (err) {
+        out.innerHTML = noticeHTML(err.message);
+    }
+    setIdle(button);
+}
 
+async function circuitKings() {
+    var out = document.getElementById("kingsResults");
+    var button = document.getElementById("kingsBtn");
+    setBusy(button, "Running");
+    out.innerHTML = loader("Running query...");
+    try {
+        var rows = await getJSON("/api/circuit-kings");
+        var html = "<div class='scroll'><table class='t'><thead><tr><th>#</th><th>Circuit</th><th>Driver</th><th class='r'>Wins</th></tr></thead><tbody>";
+        for (var i = 0; i < rows.length; i++) {
+            html += "<tr style='animation-delay: " + (i * 0.04) + "s'>";
+            html += "<td class='mono muted'>" + (i + 1) + "</td>";
+            html += "<td>" + clean(rows[i].circuit) + "</td>";
+            html += "<td class='strong'>" + clean(rows[i].forename) + " " + clean(rows[i].surname) + "</td>";
+            html += "<td class='r mono strong'>" + rows[i].wins + "</td>";
+            html += "</tr>";
+        }
+        html += "</tbody></table></div>";
+        out.innerHTML = html;
+    } catch (err) {
+        out.innerHTML = noticeHTML(err.message);
+    }
+    setIdle(button);
+}
+
+function setupReveal() {
+    var items = document.querySelectorAll(".reveal");
+    if (!("IntersectionObserver" in window)) {
+        for (var i = 0; i < items.length; i++) {
+            items[i].classList.add("in");
+        }
+        return;
+    }
+    var observer = new IntersectionObserver(function(entries) {
+        for (var j = 0; j < entries.length; j++) {
+            if (entries[j].isIntersecting) {
+                entries[j].target.classList.add("in");
+                observer.unobserve(entries[j].target);
+            }
+        }
+    }, { threshold: 0.08 });
+    for (var k = 0; k < items.length; k++) {
+        observer.observe(items[k]);
+    }
+}
+
+function placeThumbs() {
+    moveThumb("countSegs");
+    moveThumb("diffSegs");
+}
+
+window.addEventListener("resize", placeThumbs);
+window.addEventListener("pageshow", function(e) {
+    if (e.persisted) {
+        window.location.reload();
+    }
+});
+if (document.fonts) {
+    document.fonts.ready.then(placeThumbs);
+}
+
+setupNav();
+setupReveal();
+placeThumbs();
 loadStats();
-loadQuizzes();
+loadQuizzes(true);
 </script>
 
 </body>

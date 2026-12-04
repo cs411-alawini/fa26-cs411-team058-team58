@@ -34,6 +34,21 @@ def home():
     return send_from_directory(app.static_folder, "index.html")
 
 
+@app.route("/login.html")
+def login_page():
+    return send_from_directory(app.static_folder, "login.html")
+
+
+@app.route("/play.html")
+def play_page():
+    return send_from_directory(app.static_folder, "play.html")
+
+
+@app.route("/leaderboard.html")
+def leaderboard_page():
+    return send_from_directory(app.static_folder, "leaderboard.html")
+
+
 @app.route("/api/health")
 def health():
     sql = """SELECT DATABASE() AS db, VERSION() AS version,
