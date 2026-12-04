@@ -131,6 +131,9 @@ def create_quiz():
         return jsonify({"error": "difficulty must be EASY, MEDIUM, HARD or MIXED"}), 400
     if num_questions != 5 and num_questions != 10:
         return jsonify({"error": "numQuestions must be 5 or 10"}), 400
+    topics = read_topics(data)
+    if topics is None:
+        return jsonify({"error": "Unknown topic. Pick from: " + ", ".join(TOPIC_TYPES.keys())}), 400
 
     gen_start = 1979
     gen_end = 2024
@@ -141,8 +144,8 @@ def create_quiz():
         gen_end = end
 
     return run_generator(title, data.get("description") or None, None, "CUSTOM",
-                         data.get("category") or None, start, end, gen_start, gen_end,
-                         num_questions, difficulty)
+                         topic_label(topics), start, end, gen_start, gen_end,
+                         num_questions, difficulty, topic_pool(topics, difficulty))
 
 
 @app.route("/api/quizzes/<int:quiz_id>", methods=["PUT"])
@@ -198,6 +201,55 @@ def get_names(rows):
     for row in rows:
         names.append(row["name"])
     return names
+
+
+TOPIC_TYPES = {
+    "Championships": ["driver_champion", "constructor_champion", "most_podiums"],
+    "Race Wins": ["race_winner", "circuit_king", "first_win"],
+    "Qualifying & Pace": ["pole_no_win", "most_poles", "fastest_laps"],
+    "Teams & Pit Lane": ["driver_team", "teammate", "pit_stops"]
+}
+EASY_TYPES = ["driver_champion", "constructor_champion", "most_podiums", "race_winner", "driver_team"]
+
+
+def read_topics(data):
+    raw = data.get("categories")
+    if raw is None or raw == "":
+        return []
+    if not isinstance(raw, list):
+        raw = [raw]
+    topics = []
+    for name in raw:
+        name = str(name).strip()
+        if name not in TOPIC_TYPES:
+            return None
+        if name not in topics:
+            topics.append(name)
+    return topics
+
+
+def topic_label(topics):
+    if len(topics) == 0 or len(topics) == len(TOPIC_TYPES):
+        return "All topics"
+    return ", ".join(topics)
+
+
+def topic_pool(topics, difficulty):
+    names = topics
+    if len(names) == 0:
+        names = list(TOPIC_TYPES.keys())
+    pool = []
+    for name in names:
+        for type_name in TOPIC_TYPES[name]:
+            pool.append(type_name)
+    if difficulty == "EASY" and len(topics) == 0:
+        easy = []
+        for type_name in pool:
+            if type_name in EASY_TYPES:
+                easy.append(type_name)
+        if len(easy) > 0:
+            pool = easy
+    return pool
 
 
 def circuit_king_question(cur, start, end):
@@ -285,6 +337,11 @@ def pole_no_win_question(cur, start, end):
 
 
 def podium_question(cur, start, end):
+    first = start
+    last = end
+    if random.random() < 0.7:
+        first = random.randint(start, end)
+        last = first
     sql = """
     SELECT d.driverId, CONCAT(d.forename, ' ', d.surname) AS name, COUNT(*) AS podiums
     FROM RaceResult rr
@@ -295,16 +352,232 @@ def podium_question(cur, start, end):
     ORDER BY podiums DESC
     LIMIT 4
     """
-    cur.execute(sql, (start, end))
+    cur.execute(sql, (first, last))
     rows = cur.fetchall()
     if len(rows) == 0:
         return None
     if len(rows) > 1 and rows[0]["podiums"] == rows[1]["podiums"]:
         return None
-    return {"key": "most_podiums:%s:%s" % (start, end),
-            "text": "Which driver finished on the podium the most times between %s and %s?" % (start, end),
+    if first == last:
+        text = "Which driver finished on the podium the most times in %s?" % first
+    else:
+        text = "Which driver finished on the podium the most times between %s and %s?" % (first, last)
+    return {"key": "most_podiums:%s:%s" % (first, last),
+            "text": text,
             "category": "Podiums", "kind": "driver", "answer": rows[0]["name"],
             "closest": get_names(rows[1:])}
+
+
+def race_winner_question(cur, start, end):
+    cur.execute("SELECT raceId, year, name FROM Race WHERE year BETWEEN %s AND %s ORDER BY RAND() LIMIT 1",
+                (start, end))
+    race = cur.fetchone()
+    if race is None:
+        return None
+    sql = """
+    SELECT CONCAT(d.forename, ' ', d.surname) AS name, rr.finishPosition
+    FROM RaceResult rr
+    JOIN Driver d ON d.driverId = rr.driverId
+    WHERE rr.raceId = %s AND rr.finishPosition <= 4
+    ORDER BY rr.finishPosition
+    """
+    cur.execute(sql, (race["raceId"],))
+    rows = cur.fetchall()
+    if len(rows) == 0 or rows[0]["finishPosition"] != 1:
+        return None
+    return {"key": "race_winner:%s" % race["raceId"],
+            "text": "Who won the %s %s?" % (race["year"], race["name"]),
+            "category": "Race Winners", "kind": "driver", "answer": rows[0]["name"],
+            "closest": get_names(rows[1:])}
+
+
+def driver_team_question(cur, start, end):
+    year = random.randint(start, end)
+    sql = """
+    SELECT d.driverId, CONCAT(d.forename, ' ', d.surname) AS name, MIN(c.name) AS team
+    FROM RaceResult rr
+    JOIN Race r ON r.raceId = rr.raceId
+    JOIN Driver d ON d.driverId = rr.driverId
+    JOIN Constructor c ON c.constructorId = rr.constructorId
+    WHERE r.year = %s
+    GROUP BY d.driverId, d.forename, d.surname
+    HAVING COUNT(DISTINCT rr.constructorId) = 1 AND SUM(rr.points) > 0
+    ORDER BY RAND()
+    LIMIT 1
+    """
+    cur.execute(sql, (year,))
+    driver = cur.fetchone()
+    if driver is None:
+        return None
+    sql = """
+    SELECT c.name
+    FROM ConstructorStanding cs
+    JOIN Constructor c ON c.constructorId = cs.constructorId
+    WHERE cs.year = %s AND c.name != %s
+    ORDER BY cs.position
+    LIMIT 3
+    """
+    cur.execute(sql, (year, driver["team"]))
+    return {"key": "driver_team:%s:%s" % (driver["driverId"], year),
+            "text": "Which team did %s race for in %s?" % (driver["name"], year),
+            "category": "Teams", "kind": "team", "answer": driver["team"],
+            "closest": get_names(cur.fetchall())}
+
+
+def teammate_question(cur, start, end):
+    year = random.randint(start, end)
+    sql = """
+    SELECT rr.constructorId, MIN(c.name) AS team
+    FROM RaceResult rr
+    JOIN Race r ON r.raceId = rr.raceId
+    JOIN Constructor c ON c.constructorId = rr.constructorId
+    WHERE r.year = %s
+    GROUP BY rr.constructorId
+    HAVING COUNT(DISTINCT rr.driverId) = 2
+    ORDER BY RAND()
+    LIMIT 1
+    """
+    cur.execute(sql, (year,))
+    team = cur.fetchone()
+    if team is None:
+        return None
+    sql = """
+    SELECT DISTINCT d.driverId, CONCAT(d.forename, ' ', d.surname) AS name
+    FROM RaceResult rr
+    JOIN Race r ON r.raceId = rr.raceId
+    JOIN Driver d ON d.driverId = rr.driverId
+    WHERE r.year = %s AND rr.constructorId = %s
+    """
+    cur.execute(sql, (year, team["constructorId"]))
+    pair = cur.fetchall()
+    if len(pair) != 2:
+        return None
+    random.shuffle(pair)
+    subject = pair[0]
+    answer = pair[1]
+    sql = """
+    SELECT CONCAT(d.forename, ' ', d.surname) AS name
+    FROM DriverStanding ds
+    JOIN Driver d ON d.driverId = ds.driverId
+    WHERE ds.year = %s AND d.driverId != %s AND d.driverId != %s
+    ORDER BY ds.position
+    LIMIT 3
+    """
+    cur.execute(sql, (year, subject["driverId"], answer["driverId"]))
+    return {"key": "teammate:%s:%s" % (subject["driverId"], year),
+            "text": "Who was %s's team-mate at %s in %s?" % (subject["name"], team["team"], year),
+            "category": "Teams", "kind": "driver", "answer": answer["name"],
+            "closest": get_names(cur.fetchall())}
+
+
+def most_poles_question(cur, start, end):
+    if end < 1994:
+        return None
+    year = random.randint(max(start, 1994), end)
+    sql = """
+    SELECT CONCAT(d.forename, ' ', d.surname) AS name, COUNT(*) AS poles
+    FROM Qualifying q
+    JOIN Race r ON r.raceId = q.raceId
+    JOIN Driver d ON d.driverId = q.driverId
+    WHERE r.year = %s AND q.position = 1
+    GROUP BY d.driverId, d.forename, d.surname
+    ORDER BY poles DESC
+    LIMIT 4
+    """
+    cur.execute(sql, (year,))
+    rows = cur.fetchall()
+    if len(rows) == 0:
+        return None
+    if len(rows) > 1 and rows[0]["poles"] == rows[1]["poles"]:
+        return None
+    return {"key": "most_poles:%s" % year,
+            "text": "Who took the most pole positions in %s?" % year,
+            "category": "Qualifying", "kind": "driver", "answer": rows[0]["name"],
+            "closest": get_names(rows[1:])}
+
+
+def fastest_laps_question(cur, start, end):
+    if end < 1996:
+        return None
+    year = random.randint(max(start, 1996), end)
+    sql = """
+    SELECT CONCAT(d.forename, ' ', d.surname) AS name, COUNT(*) AS laps
+    FROM (SELECT l.raceId, MIN(l.lapTimeMs) AS best
+          FROM Lap l
+          JOIN Race r ON r.raceId = l.raceId
+          WHERE r.year = %s AND l.lapTimeMs IS NOT NULL
+          GROUP BY l.raceId) fl
+    JOIN Lap l2 ON l2.raceId = fl.raceId AND l2.lapTimeMs = fl.best
+    JOIN Driver d ON d.driverId = l2.driverId
+    GROUP BY d.driverId, d.forename, d.surname
+    ORDER BY laps DESC
+    LIMIT 4
+    """
+    cur.execute(sql, (year,))
+    rows = cur.fetchall()
+    if len(rows) == 0:
+        return None
+    if len(rows) > 1 and rows[0]["laps"] == rows[1]["laps"]:
+        return None
+    return {"key": "fastest_laps:%s" % year,
+            "text": "Which driver set the most fastest laps in %s?" % year,
+            "category": "Fastest Laps", "kind": "driver", "answer": rows[0]["name"],
+            "closest": get_names(rows[1:])}
+
+
+def pit_stop_question(cur, start, end):
+    if end < 2011:
+        return None
+    year = random.randint(max(start, 2011), end)
+    sql = """
+    SELECT c.name, ROUND(AVG(p.durationMs)) AS avgMs
+    FROM PitStop p
+    JOIN Race r ON r.raceId = p.raceId
+    JOIN RaceResult rr ON rr.raceId = p.raceId AND rr.driverId = p.driverId
+    JOIN Constructor c ON c.constructorId = rr.constructorId
+    WHERE r.year = %s AND p.durationMs BETWEEN 15000 AND 60000
+    GROUP BY c.constructorId, c.name
+    HAVING COUNT(*) >= 20
+    ORDER BY avgMs
+    LIMIT 4
+    """
+    cur.execute(sql, (year,))
+    rows = cur.fetchall()
+    if len(rows) == 0:
+        return None
+    if len(rows) > 1 and rows[0]["avgMs"] == rows[1]["avgMs"]:
+        return None
+    return {"key": "pit_stops:%s" % year,
+            "text": "Which team had the shortest average pit lane time in %s?" % year,
+            "category": "Pit Stops", "kind": "team", "answer": rows[0]["name"],
+            "closest": get_names(rows[1:])}
+
+
+def first_win_question(cur, start, end):
+    sql = """
+    SELECT d.driverId, CONCAT(d.forename, ' ', d.surname) AS name,
+           MIN(CASE WHEN rr.finishPosition = 1 THEN r.year END) AS firstWin
+    FROM RaceResult rr
+    JOIN Race r ON r.raceId = rr.raceId
+    JOIN Driver d ON d.driverId = rr.driverId
+    GROUP BY d.driverId, d.forename, d.surname
+    HAVING MIN(r.year) >= 1982 AND firstWin BETWEEN %s AND %s
+    ORDER BY RAND()
+    LIMIT 1
+    """
+    cur.execute(sql, (start, end))
+    row = cur.fetchone()
+    if row is None:
+        return None
+    year = row["firstWin"]
+    closest = []
+    for offset in [1, -1, 2, -2, 3]:
+        guess = year + offset
+        if guess >= 1980 and guess <= 2024:
+            closest.append(str(guess))
+    return {"key": "first_win:%s" % row["driverId"],
+            "text": "In which season did %s win a Grand Prix for the first time?" % row["name"],
+            "category": "Milestones", "kind": "year", "answer": str(year), "closest": closest}
 
 
 def constructor_champion_question(cur, start, end):
@@ -354,11 +627,30 @@ def make_question(cur, type_name, start, end):
         return podium_question(cur, start, end)
     elif type_name == "constructor_champion":
         return constructor_champion_question(cur, start, end)
+    elif type_name == "race_winner":
+        return race_winner_question(cur, start, end)
+    elif type_name == "driver_team":
+        return driver_team_question(cur, start, end)
+    elif type_name == "teammate":
+        return teammate_question(cur, start, end)
+    elif type_name == "most_poles":
+        return most_poles_question(cur, start, end)
+    elif type_name == "fastest_laps":
+        return fastest_laps_question(cur, start, end)
+    elif type_name == "pit_stops":
+        return pit_stop_question(cur, start, end)
+    elif type_name == "first_win":
+        return first_win_question(cur, start, end)
     else:
         return driver_champion_question(cur, start, end)
 
 
 def random_scorers(cur, kind, start, end, scorer_cache):
+    if kind == "year" and kind not in scorer_cache:
+        years = []
+        for year in range(1980, 2025):
+            years.append(str(year))
+        scorer_cache[kind] = years
     if kind not in scorer_cache:
         if kind == "driver":
             sql = """
@@ -472,16 +764,10 @@ def save_question(cur, quiz_id, position, q, level, start, end, targets, letters
     return True
 
 
-def fill_quiz(cur, quiz_id, start, end, num_questions, difficulty):
-    if difficulty == "EASY":
-        pool = ["driver_champion", "constructor_champion", "most_podiums"]
-    else:
-        pool = ["circuit_king", "pole_no_win", "most_podiums", "constructor_champion", "driver_champion"]
-
-    if len(pool) * 2 < num_questions:
-        base_cap = 4
-    else:
-        base_cap = 2
+def fill_quiz(cur, quiz_id, start, end, num_questions, difficulty, pool):
+    base_cap = 2
+    while len(pool) * base_cap < num_questions:
+        base_cap += 1
 
     type_counts = {}
     fails = {}
@@ -519,21 +805,20 @@ def fill_quiz(cur, quiz_id, start, end, num_questions, difficulty):
                 fails[type_name] += 1
                 continue
             if q["key"] in used_keys:
+                fails[type_name] += 1
                 continue
             used_keys.append(q["key"])
             if save_question(cur, quiz_id, count + 1, q, level, start, end, targets, letters, scorer_cache):
                 count += 1
                 type_counts[type_name] += 1
                 fails[type_name] = 0
-                if type_name == "most_podiums":
-                    type_counts[type_name] = 100
             else:
                 fails[type_name] += 1
     return count
 
 
 def run_generator(title, description, owner_id, quiz_type, category, era_start, era_end,
-                  gen_start, gen_end, num_questions, difficulty):
+                  gen_start, gen_end, num_questions, difficulty, pool):
     conn = get_db()
     try:
         cur = conn.cursor()
@@ -545,10 +830,10 @@ def run_generator(title, description, owner_id, quiz_type, category, era_start, 
                     (owner_id, title, description, quiz_type, category, era_start, era_end))
         quiz_id = cur.lastrowid
 
-        count = fill_quiz(cur, quiz_id, gen_start, gen_end, num_questions, difficulty)
+        count = fill_quiz(cur, quiz_id, gen_start, gen_end, num_questions, difficulty, pool)
         if count < 3:
             conn.rollback()
-            return jsonify({"error": "Could not build enough questions for that era"}), 400
+            return jsonify({"error": "Could not build enough questions for that era and those topics. Try a wider era or more topics"}), 400
         conn.commit()
     except Exception as e:
         conn.rollback()
@@ -577,9 +862,13 @@ def generate_quiz():
         return jsonify({"error": "numQuestions must be 5 or 10"}), 400
     if difficulty not in ("EASY", "MEDIUM", "HARD", "MIXED"):
         return jsonify({"error": "difficulty must be EASY, MEDIUM, HARD or MIXED"}), 400
+    topics = read_topics(data)
+    if topics is None:
+        return jsonify({"error": "Unknown topic. Pick from: " + ", ".join(TOPIC_TYPES.keys())}), 400
 
     return run_generator(title, "Generated from F1 data, %s to %s" % (start, end), user_id, "SYSTEM",
-                         "Generated", start, end, start, end, num_questions, difficulty)
+                         topic_label(topics), start, end, start, end, num_questions, difficulty,
+                         topic_pool(topics, difficulty))
 
 
 @app.route("/api/quizzes/<int:quiz_id>/play")
