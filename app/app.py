@@ -105,7 +105,7 @@ def circuit_kings():
 @app.route("/api/quizzes", methods=["GET"])
 def get_quizzes():
     quizzes = run_query("SELECT quizId, title, description, category, eraStartYear, eraEndYear, createdAt "
-                        "FROM Quiz WHERE quizType = 'CUSTOM' ORDER BY quizId DESC")
+                        "FROM Quiz WHERE quizType IN ('CUSTOM', 'SYSTEM') ORDER BY quizId DESC")
     for q in quizzes:
         if q["createdAt"]:
             q["createdAt"] = str(q["createdAt"])
@@ -157,7 +157,7 @@ def update_quiz(quiz_id):
     conn = get_db()
     try:
         cur = conn.cursor()
-        rows = cur.execute("UPDATE Quiz SET title = %s, description = %s WHERE quizId = %s AND quizType = 'CUSTOM'",
+        rows = cur.execute("UPDATE Quiz SET title = %s, description = %s WHERE quizId = %s AND quizType IN ('CUSTOM', 'SYSTEM')",
                            (title, data.get("description") or None, quiz_id))
         conn.commit()
     finally:
@@ -176,7 +176,7 @@ def delete_quiz(quiz_id):
         cur.execute("DELETE aa FROM AttemptAnswer aa JOIN QuizAttempt qa ON qa.attemptId = aa.attemptId WHERE qa.quizId = %s", (quiz_id,))
         cur.execute("DELETE FROM QuizAttempt WHERE quizId = %s", (quiz_id,))
         cur.execute("DELETE FROM QuizQuestion WHERE quizId = %s", (quiz_id,))
-        rows = cur.execute("DELETE FROM Quiz WHERE quizId = %s AND quizType = 'CUSTOM'", (quiz_id,))
+        rows = cur.execute("DELETE FROM Quiz WHERE quizId = %s AND quizType IN ('CUSTOM', 'SYSTEM')", (quiz_id,))
         conn.commit()
     except Exception as e:
         conn.rollback()
