@@ -18,3 +18,4 @@ build/
 data-fastf1/
 data-kaggle/
 cs411_proj_commands-main.zip
+!deploy/*.sh
