@@ -1,8 +1,6 @@
 # team058-team58
 # fa26-cs411-team058-team58
 
-
-
 ## Permission
 You should set the repository to private and add your team members as collaborators.
 
@@ -14,3 +12,9 @@ You should make sure you keep your project root files up-to-date. Information fo
 
 ## Code Contribution
 Individual code contribution will be used to evaluate individual contribution to the project.
+
+## Website URL
+[http://34.58.242.229/](http://34.58.242.229/)
+
+## Video Google Drive Link
+[Project Demo Video](https://drive.google.com/file/d/1usZpsoxdChdwNEcJVDjI7qKZrMn5bA77/view?usp=sharing)
